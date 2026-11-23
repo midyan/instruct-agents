@@ -1,7 +1,3 @@
-import { existsSync } from "node:fs";
-
-import { JevAcpShimUnavailableError } from "../runtime/errors.js";
-import { getJevResponseOptionsValidationError } from "../runtime/jev-response-schema.js";
 import type { StructuredAgentDefinitionBase } from "../runtime/types.js";
 import { resolveModuleRelativePath } from "./resolve-package-bin.js";
 import type { ResolvedVendorProcess } from "./types.js";
@@ -35,17 +31,16 @@ type JevDefinitionFields = Pick<
 export function buildJevSessionConfig(
   definition: JevDefinitionFields,
 ): JevSessionConfig {
-  const validationError = getJevResponseOptionsValidationError(
-    definition.responseOptions,
-  );
-  if (validationError !== null) {
-    throw new Error(validationError);
+  const responseOptions = definition.responseOptions;
+  if (responseOptions === undefined || responseOptions.length === 0) {
+    throw new Error(
+      "JEV definitions require a non-empty responseOptions array for session config",
+    );
   }
 
-  const options = definition.responseOptions as readonly string[];
   return {
     model: definition.model,
-    responseOptions: [...options],
+    responseOptions: [...responseOptions],
   };
 }
 
@@ -85,11 +80,6 @@ export function resolveJevProcess(
   env: NodeJS.ProcessEnv = process.env,
 ): ResolvedVendorProcess {
   const shimPath = resolveModuleRelativePath("./jev/jev-acp-shim.mjs");
-  if (!existsSync(shimPath)) {
-    throw new JevAcpShimUnavailableError(
-      "JEV ACP shim is not available in this install. Pass RunStructuredAgentOptions.process with a compatible ACP adapter, or use a build that copies vendor assets (npm run build). The shim ships under dist/vendors/jev/ after publish.",
-    );
-  }
 
   return {
     command: process.execPath,
