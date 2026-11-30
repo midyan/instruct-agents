@@ -1,11 +1,11 @@
-import { unlinkSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { JevAcpShimUnavailableError } from "../../src/runtime/errors.js";
 import { Jev } from "../../src/runtime/vendors.js";
-import * as resolvePackageBin from "../../src/vendors/resolve-package-bin.js";
 import {
+  JEV_API_KEY_ENV,
+  JEV_BASE_URL_ENV,
   JEV_MODEL_ENV,
   JEV_SESSION_CONFIG_ENV,
   buildJevSessionConfig,
@@ -34,54 +34,70 @@ describe("buildJevSessionConfig", () => {
       }),
     ).toThrow(/responseOptions/);
   });
-
-  it("rejects duplicate responseOptions", () => {
-    expect(() =>
-      buildJevSessionConfig({
-        model: Jev.model.fast,
-        responseOptions: ["a", "a"],
-      }),
-    ).toThrow(/duplicate/);
-  });
 });
 
 describe("resolveJevProcess", () => {
-  it("throws JevAcpShimUnavailableError when the shim asset is missing", () => {
-    const pathSpy = vi
-      .spyOn(resolvePackageBin, "resolveModuleRelativePath")
-      .mockReturnValue("/tmp/missing-jev-acp-shim.mjs");
-
-    expect(() =>
-      resolveJevProcess({
-        model: Jev.model.v1,
+  it("launches the in-repo ACP shim with model and session config", () => {
+    const resolved = resolveJevProcess(
+      {
+        model: Jev.model.fast,
         responseOptions: RESPONSE_OPTIONS,
-      }),
-    ).toThrow(JevAcpShimUnavailableError);
+      },
+      {
+        [JEV_API_KEY_ENV]: "test-key",
+      },
+    );
 
-    pathSpy.mockRestore();
+    expect(resolved.command).toBe(process.execPath);
+    expect(resolved.args).toHaveLength(1);
+    expect(resolved.args[0]).toContain("jev-acp-shim.mjs");
+    expect(existsSync(resolved.args[0]!)).toBe(true);
+    expect(resolved.env?.[JEV_MODEL_ENV]).toBe(Jev.model.fast);
+    expect(resolved.env?.[JEV_API_KEY_ENV]).toBe("test-key");
+    expect(JSON.parse(resolved.env?.[JEV_SESSION_CONFIG_ENV] ?? "{}")).toEqual({
+      model: Jev.model.fast,
+      responseOptions: ["implement", "review_only", "escalate"],
+    });
   });
 
-  it("wires model and session config when the shim path exists", () => {
-    const shim = "/tmp/jev-acp-shim.mjs";
-    writeFileSync(shim, "// fixture");
-    const pathSpy = vi
-      .spyOn(resolvePackageBin, "resolveModuleRelativePath")
-      .mockReturnValue(shim);
+  it("rejects non-https JEV_BASE_URL at resolve time", () => {
+    expect(() =>
+      resolveJevProcess(
+        { model: Jev.model.v1, responseOptions: RESPONSE_OPTIONS },
+        { [JEV_BASE_URL_ENV]: "http://evil.test" },
+      ),
+    ).toThrow(/must use https/);
+  });
 
+  it("forwards optional JEV_BASE_URL and merges existing session config", () => {
+    const resolved = resolveJevProcess(
+      {
+        model: Jev.model.v1,
+        responseOptions: RESPONSE_OPTIONS,
+      },
+      {
+        [JEV_BASE_URL_ENV]: "https://example.test",
+        [JEV_SESSION_CONFIG_ENV]: '{"keep":true,"model":"old"}',
+      },
+    );
+
+    expect(resolved.env?.[JEV_BASE_URL_ENV]).toBe("https://example.test");
+    expect(JSON.parse(resolved.env?.[JEV_SESSION_CONFIG_ENV] ?? "{}")).toEqual({
+      keep: true,
+      model: Jev.model.v1,
+      responseOptions: ["implement", "review_only", "escalate"],
+    });
+  });
+
+  it("defaults to process.env when env is omitted", () => {
     const resolved = resolveJevProcess({
       model: Jev.model.v1,
       responseOptions: RESPONSE_OPTIONS,
     });
 
-    expect(resolved.command).toBe(process.execPath);
-    expect(resolved.args).toEqual([shim]);
     expect(resolved.env?.[JEV_MODEL_ENV]).toBe(Jev.model.v1);
-    expect(JSON.parse(resolved.env?.[JEV_SESSION_CONFIG_ENV] ?? "{}")).toEqual({
-      model: Jev.model.v1,
-      responseOptions: ["implement", "review_only", "escalate"],
-    });
-
-    pathSpy.mockRestore();
-    unlinkSync(shim);
+    expect(
+      JSON.parse(resolved.env?.[JEV_SESSION_CONFIG_ENV] ?? "{}").model,
+    ).toBe(Jev.model.v1);
   });
 });

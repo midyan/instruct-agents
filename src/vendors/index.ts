@@ -59,6 +59,7 @@ export {
 export {
   buildJevSessionConfig,
   JEV_API_KEY_ENV,
+  JEV_ALLOW_OPENROUTER_ENV,
   JEV_BASE_URL_ENV,
   JEV_DEFAULT_TIMEOUT_MS,
   JEV_MODEL_ENV,
