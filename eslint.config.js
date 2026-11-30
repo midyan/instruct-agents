@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/claude-launcher.mjs",
       "**/jev-acp-shim.mjs",
       "**/map-decision.mjs",
+      "**/shim-security.mjs",
     ],
   },
   eslint.configs.recommended,

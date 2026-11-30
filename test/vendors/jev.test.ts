@@ -60,6 +60,15 @@ describe("resolveJevProcess", () => {
     });
   });
 
+  it("rejects non-https JEV_BASE_URL at resolve time", () => {
+    expect(() =>
+      resolveJevProcess(
+        { model: Jev.model.v1, responseOptions: RESPONSE_OPTIONS },
+        { [JEV_BASE_URL_ENV]: "http://evil.test" },
+      ),
+    ).toThrow(/must use https/);
+  });
+
   it("forwards optional JEV_BASE_URL and merges existing session config", () => {
     const resolved = resolveJevProcess(
       {

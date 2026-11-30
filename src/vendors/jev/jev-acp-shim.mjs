@@ -2,8 +2,8 @@
  * Thin Node ACP shim for JEV / TypeSafe System One (HTTP → ACP stdio).
  *
  * Env:
- * - JEV_API_KEY (or TYPESAFE_API_KEY / OPENROUTER_API_KEY)
- * - JEV_BASE_URL (optional; default https://api.typesafe.ai)
+ * - JEV_API_KEY (or TYPESAFE_API_KEY; OPENROUTER_API_KEY only if JEV_ALLOW_OPENROUTER=1)
+ * - JEV_BASE_URL (optional; default https://api.typesafe.ai; https hosts only)
  * - JEV_MODEL (catalog id, e.g. jev-v1)
  * - JEV_SESSION_CONFIG JSON: { model, responseOptions: string[] }
  */
@@ -15,21 +15,16 @@ import {
   mapJevChoiceAnswer,
   resolveUpstreamJevModel,
 } from "./map-decision.mjs";
+import {
+  formatTypeSafeHttpError,
+  readJevApiKey,
+  resolveJevBaseUrl,
+} from "./shim-security.mjs";
 
 const requireFromShim = createRequire(import.meta.url);
 const acp = requireFromShim("@agentclientprotocol/sdk");
 
-const DEFAULT_BASE_URL = "https://api.typesafe.ai";
 const QUESTION_ID = "next";
-
-function readApiKey(env) {
-  return (
-    env.JEV_API_KEY?.trim() ||
-    env.TYPESAFE_API_KEY?.trim() ||
-    env.OPENROUTER_API_KEY?.trim() ||
-    ""
-  );
-}
 
 function readSessionConfig(env) {
   const raw = env.JEV_SESSION_CONFIG;
@@ -100,9 +95,7 @@ async function callSystemOne({
 
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(
-      `TypeSafe System One request failed (${response.status}): ${text}`,
-    );
+    throw new Error(formatTypeSafeHttpError(response.status, text));
   }
 
   const payload = JSON.parse(text);
@@ -118,10 +111,10 @@ async function callSystemOne({
 
 function startShim() {
   const env = process.env;
-  const apiKey = readApiKey(env);
+  const apiKey = readJevApiKey(env);
   if (apiKey === "") {
     throw new Error(
-      "Missing JEV_API_KEY (or TYPESAFE_API_KEY / OPENROUTER_API_KEY)",
+      "Missing JEV_API_KEY (or TYPESAFE_API_KEY; set JEV_ALLOW_OPENROUTER=1 to allow OPENROUTER_API_KEY)",
     );
   }
 
@@ -131,10 +124,7 @@ function startShim() {
     throw new Error("JEV_MODEL (or session config model) is required");
   }
 
-  const baseUrl = (env.JEV_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(
-    /\/$/,
-    "",
-  );
+  const baseUrl = resolveJevBaseUrl(env.JEV_BASE_URL);
   const upstreamModel = resolveUpstreamJevModel(catalogModel);
   const sessions = new Map();
 

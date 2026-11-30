@@ -14,4 +14,8 @@ function copyVendorDir(relativeSourceDir, files) {
 }
 
 copyVendorDir("src/vendors/claude", ["claude-launcher.mjs"]);
-copyVendorDir("src/vendors/jev", ["jev-acp-shim.mjs", "map-decision.mjs"]);
+copyVendorDir("src/vendors/jev", [
+  "jev-acp-shim.mjs",
+  "map-decision.mjs",
+  "shim-security.mjs",
+]);
