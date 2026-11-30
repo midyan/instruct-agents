@@ -88,11 +88,11 @@ describe("createHeartbeatScheduler", () => {
         events.push(event);
       },
       now: () => 31_000,
-      setIntervalFn: (handler: () => void, ms?: number) => {
+      setIntervalFn: ((handler: () => void, ms?: number) => {
         expect(ms).toBe(HEARTBEAT_INTERVAL_MS);
         handler();
         return 1 as unknown as ReturnType<typeof setInterval>;
-      },
+      }) as typeof setInterval,
       clearIntervalFn: vi.fn(),
     });
 
@@ -128,10 +128,10 @@ describe("createHeartbeatScheduler", () => {
         events.push(event);
       },
       now: () => 1_000 + QUIET_TRANSPORT_THRESHOLD_MS + 1,
-      setIntervalFn: (handler: () => void) => {
+      setIntervalFn: ((handler: () => void) => {
         handler();
         return 1 as unknown as ReturnType<typeof setInterval>;
-      },
+      }) as typeof setInterval,
       clearIntervalFn: vi.fn(),
     });
 
@@ -162,10 +162,10 @@ describe("createHeartbeatScheduler", () => {
         events.push(event);
       },
       now: () => 30_000,
-      setIntervalFn: (handler: () => void) => {
+      setIntervalFn: ((handler: () => void) => {
         handler();
         return 1 as unknown as ReturnType<typeof setInterval>;
-      },
+      }) as typeof setInterval,
       clearIntervalFn: vi.fn(),
     });
 
@@ -193,10 +193,10 @@ describe("createHeartbeatScheduler", () => {
         events.push(event);
       },
       now: () => 1_000 + QUIET_TRANSPORT_THRESHOLD_MS + 1,
-      setIntervalFn: (handler: () => void) => {
+      setIntervalFn: ((handler: () => void) => {
         handler();
         return 1 as unknown as ReturnType<typeof setInterval>;
-      },
+      }) as typeof setInterval,
       clearIntervalFn: vi.fn(),
     });
 
