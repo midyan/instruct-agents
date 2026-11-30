@@ -42,7 +42,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^24.3.1",
     "eslint": "^10.16.0",
     "nanoid": "^6.0.2",
