@@ -36,7 +36,19 @@ Expired waivers must be removed or renewed; CI fails once `expiry` / `effectiveU
 
 ## Dependabot
 
-Config: [`.github/dependabot.yml`](../.github/dependabot.yml).
+[`.github/dependabot.yml`](../.github/dependabot.yml) configures **version updates** (scheduled bumps). **Security updates** are separate: when a new advisory affects the lockfile, GitHub can open remediation PRs outside the weekly schedule.
+
+**Org / repo prerequisites** (Settings → **Code security and analysis**; org defaults may apply to all repos):
+
+| Setting                         | Purpose                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| **Dependency graph**            | Required baseline for alerts and update PRs                             |
+| **Dependabot alerts**           | Vulnerability alerts on dependencies (vulnerability alerts)             |
+| **Dependabot security updates** | Automated security fix PRs when a fix is available (automated security fixes) |
+
+Without alerts + security updates enabled at the org level, this repo still gets weekly version-update PRs from `dependabot.yml`, but you will not get automatic security-only PRs when new CVEs land between schedules. Maintainers should confirm all three are on before relying on Dependabot for advisory triage.
+
+### Version updates (`dependabot.yml`)
 
 |                  |                                                                                                                                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,7 +64,8 @@ Config: [`.github/dependabot.yml`](../.github/dependabot.yml).
 1. **Runtime PRs:** read release notes (ACP often pulls large transitive changes); run `npm ci && npm run verify` before merge. Never merge `claude-agent-acp` / nested `zod` bumps without verify.
 2. **Dev group PRs:** confirm CI (including the security audit job) is green; spot-check the package list so no runtime dep slipped in.
 3. If a Dependabot PR fails the audit gate, fix the advisory or add a dated waiver per the severity thresholds above — do not auto-merge.
-4. Activity: GitHub → **Insights → Dependency graph → Dependabot** (first job may take up to ~24h after merge).
+4. **Security-update PRs:** treat like any other dependency PR — same review rules and CI gates; merge promptly for high/critical when CI is green.
+5. Activity: GitHub → **Insights → Dependency graph → Dependabot** (first version-update job may take up to ~24h after `dependabot.yml` merges; security-update PRs appear when GitHub matches a new advisory).
 
 ## Version-pinning rules
 
