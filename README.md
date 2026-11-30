@@ -89,7 +89,7 @@ JEV definitions take `responseOptions` instead of `responseSchema`. The runtime 
 | `JEV_BASE_URL`                            | no              | Defaults to `https://api.typesafe.ai`          |
 | `JEV_MODEL`                               | set by runtime  | From `definition.model` — do not set manually  |
 
-See [`.env.example`](.env.example) for local names. Unit tests use an ACP **fixture** via `process` override and do not need a live key.
+See [`.env.example`](.env.example) for local names. When developing **this repository**, offline runs use the in-repo ACP **fixture** at [`test/fixtures/jev-decision.mjs`](test/fixtures/jev-decision.mjs) via a `process` override (no live API key). Fixture paths are **repo-only** — after `npm install` in another project, point `process.args` at your own shim or copy the fixture into your tree.
 
 ### Reference agent
 
@@ -113,10 +113,19 @@ export const routeNextStep = defineStructuredAgent({
 });
 
 // Live: await routeNextStep({ summary: "..." });
-// Tests / offline: pass { process: { command: "node", args: ["path/to/jev-decision.mjs"] } }
+// Repo checkout / tests (fixture path is not published with the package):
+// await routeNextStep(
+//   { summary: "..." },
+//   {
+//     process: {
+//       command: process.execPath,
+//       args: ["test/fixtures/jev-decision.mjs"],
+//     },
+//   },
+// );
 ```
 
-A checked-in copy lives at [`examples/jev-route-next-step.ts`](examples/jev-route-next-step.ts).
+The full reference (including the process override comment) is [`examples/jev-route-next-step.ts`](examples/jev-route-next-step.ts); coverage lives in [`test/runtime/define-jev-agent.test.ts`](test/runtime/define-jev-agent.test.ts).
 
 ## Custom vendors
 
