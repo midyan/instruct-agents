@@ -1,3 +1,4 @@
+import { assertExclusiveSchemaFields } from "./agent-definition-guards.js";
 import { enforceStructuredOutput } from "./enforce.js";
 import { OverallRuntimeBudgetExhaustedError } from "./errors.js";
 import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
@@ -6,6 +7,8 @@ import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
 import { runAgentProcessWithTimeout } from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
+import type { z } from "zod";
+
 import type {
   ClientInfo,
   RunStructuredAgentOptions,
@@ -42,6 +45,8 @@ export async function runStructuredAgent<TIn, TOut>(
   taskPrompt: string,
   options?: RunStructuredAgentOptions,
 ): Promise<TOut> {
+  assertExclusiveSchemaFields(definition, "runtime");
+
   const startedAt = Date.now();
   const timeoutMs = computeEffectiveTimeoutMs({
     timeoutMs: options?.timeoutMs,
@@ -88,14 +93,18 @@ export async function runStructuredAgent<TIn, TOut>(
         runAcpSession(agentProcess, sessionOptions, (submitPrompt) =>
           enforceStructuredOutput({
             originalTask: taskPrompt,
-            responseSchema: definition.responseSchema,
+            responseSchema: definition.responseSchema as z.ZodType<TOut>,
+            responseOptions:
+              "responseOptions" in definition
+                ? definition.responseOptions
+                : undefined,
             submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
           }),
         ),
     );
 
     await observability.notifySuccess(result);
-    return result;
+    return result as TOut;
   } catch (error) {
     await observability.notifyFailure(error);
     throw error;
