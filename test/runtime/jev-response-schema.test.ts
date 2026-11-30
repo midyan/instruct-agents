@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { buildJevResponseSchema } from "../../src/runtime/jev-response-schema.js";
+import {
+  buildJevResponseSchema,
+  getJevResponseOptionsValidationError,
+} from "../../src/runtime/jev-response-schema.js";
+
+describe("getJevResponseOptionsValidationError", () => {
+  it("accepts a non-empty unique string list", () => {
+    expect(getJevResponseOptionsValidationError(["a", "b"])).toBeNull();
+  });
+
+  it("rejects empty strings", () => {
+    expect(getJevResponseOptionsValidationError(["ok", ""])).toMatch(
+      /empty strings/,
+    );
+  });
+
+  it("rejects duplicate labels", () => {
+    expect(getJevResponseOptionsValidationError(["a", "b", "a"])).toMatch(
+      /duplicate/,
+    );
+  });
+});
 
 describe("buildJevResponseSchema", () => {
   const schema = buildJevResponseSchema([

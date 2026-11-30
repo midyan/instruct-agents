@@ -83,6 +83,30 @@ describe("defineStructuredAgent (JEV)", () => {
     ).toThrow(InvalidAgentDefinitionError);
   });
 
+  it("rejects empty strings in responseOptions", () => {
+    expect(() =>
+      defineStructuredAgent({
+        cwd: "/tmp/project",
+        vendor: Jev.vendor,
+        model: Jev.model.v1,
+        responseOptions: ["implement", ""],
+        prompt: "Choose.",
+      } as never),
+    ).toThrow(/empty strings/);
+  });
+
+  it("rejects duplicate responseOptions labels", () => {
+    expect(() =>
+      defineStructuredAgent({
+        cwd: "/tmp/project",
+        vendor: Jev.vendor,
+        model: Jev.model.v1,
+        responseOptions: ["implement", "implement"],
+        prompt: "Choose.",
+      } as never),
+    ).toThrow(/duplicate/);
+  });
+
   it("rejects non-JEV definitions that include responseOptions", () => {
     expect(() =>
       defineStructuredAgent({

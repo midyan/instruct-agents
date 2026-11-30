@@ -72,6 +72,14 @@ export class InvalidAgentDefinitionError extends Error {
   }
 }
 
+/** Thrown when the packaged JEV ACP shim asset is missing on disk. */
+export class JevAcpShimUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "JevAcpShimUnavailableError";
+  }
+}
+
 /** Thrown when invocation reaches the runtime before ACP integration exists. */
 export class AgentRuntimeNotImplementedError extends Error {
   constructor() {

@@ -1,3 +1,4 @@
+import { assertExclusiveSchemaFields } from "./agent-definition-guards.js";
 import { enforceStructuredOutput } from "./enforce.js";
 import { OverallRuntimeBudgetExhaustedError } from "./errors.js";
 import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
@@ -44,6 +45,8 @@ export async function runStructuredAgent<TIn, TOut>(
   taskPrompt: string,
   options?: RunStructuredAgentOptions,
 ): Promise<TOut> {
+  assertExclusiveSchemaFields(definition, "runtime");
+
   const startedAt = Date.now();
   const timeoutMs = computeEffectiveTimeoutMs({
     timeoutMs: options?.timeoutMs,

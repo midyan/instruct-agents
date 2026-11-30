@@ -4,6 +4,34 @@ import { z } from "zod";
 export type JevResponseOptions = readonly [string, ...string[]];
 
 /**
+ * Returns an error message when `value` is not a valid JEV `responseOptions`
+ * list (non-empty, unique, non-empty strings), or `null` when valid.
+ */
+export function getJevResponseOptionsValidationError(
+  value: unknown,
+): string | null {
+  if (!Array.isArray(value) || value.length === 0) {
+    return "JEV definitions require a non-empty responseOptions array";
+  }
+
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      return "JEV responseOptions must contain only strings";
+    }
+    if (entry.length === 0) {
+      return "JEV responseOptions must not contain empty strings";
+    }
+    if (seen.has(entry)) {
+      return `JEV responseOptions must not contain duplicate labels (duplicate: "${entry}")`;
+    }
+    seen.add(entry);
+  }
+
+  return null;
+}
+
+/**
  * Fixed JEV decision output: selected option + calibrated confidence in [0, 1].
  * Confidence is the probability of the selected `next` label (see H11-114 shim).
  */
