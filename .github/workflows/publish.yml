@@ -52,8 +52,16 @@ jobs:
       - name: Verify
         run: npm run verify
 
+      - name: Full lockfile audit (audit-ci)
+        run: npm run security:audit
       - name: Production subgraph audit (pre-publish)
         run: npm run security:audit:prod
+      - name: OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json
+            --config=osv-scanner.toml
 
       - name: Verify npm authentication
         run: npm whoami --registry=https://registry.npmjs.org

@@ -94,9 +94,32 @@ jobs:
 
           gh release create "$TAG" --generate-notes --title "$TAG" --target "$(git rev-parse HEAD)"
 
-          # --ignore-scripts while NPM_TOKEN is present; see docs/dependency-security.md
-          npm ci --ignore-scripts
-          npm run verify
-          npm run security:audit:prod
+      - name: Install dependencies (pre-publish)
+        if: steps.gate.outputs.skip != 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Verify
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run verify
+
+      - name: Full lockfile audit (audit-ci)
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run security:audit
+
+      - name: Production subgraph audit (pre-publish)
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run security:audit:prod
+
+      - name: OSV-Scanner
+        if: steps.gate.outputs.skip != 'true'
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json
+            --config=osv-scanner.toml
+
+      - name: Publish to npm
+        if: steps.gate.outputs.skip != 'true'
+        run: |
           npm whoami --registry=https://registry.npmjs.org
           npm publish --access public --ignore-scripts

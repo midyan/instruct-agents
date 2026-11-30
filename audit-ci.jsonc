@@ -9,7 +9,7 @@
     {
       "GHSA-mrhx-c7xc-m3w5": {
         "active": true,
-        "expiry": "2027-02-18",
+        "expiry": "2027-02-16",
         "notes": "Runtime zod DoS advisory; remediation tracked in H11-128 (ACP/zod bump).",
       },
     },

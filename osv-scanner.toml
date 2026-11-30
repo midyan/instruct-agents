@@ -2,7 +2,7 @@
 
 [[IgnoredVulns]]
 id = "GHSA-mrhx-c7xc-m3w5"
-effectiveUntil = 2027-02-18
+effectiveUntil = 2027-02-16
 reason = "Runtime zod DoS advisory; remediation tracked in H11-128 (ACP/zod bump)."
 
 [[IgnoredVulns]]
