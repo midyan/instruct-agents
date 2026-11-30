@@ -40,10 +40,10 @@ Expired waivers must be removed or renewed; CI fails once `expiry` / `effectiveU
 
 **Org / repo prerequisites** (Settings → **Code security and analysis**; org defaults may apply to all repos):
 
-| Setting                         | Purpose                                                                 |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| **Dependency graph**            | Required baseline for alerts and update PRs                             |
-| **Dependabot alerts**           | Vulnerability alerts on dependencies (vulnerability alerts)             |
+| Setting                         | Purpose                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| **Dependency graph**            | Required baseline for alerts and update PRs                                   |
+| **Dependabot alerts**           | Vulnerability alerts on dependencies (vulnerability alerts)                   |
 | **Dependabot security updates** | Automated security fix PRs when a fix is available (automated security fixes) |
 
 Without alerts + security updates enabled at the org level, this repo still gets weekly version-update PRs from `dependabot.yml`, but you will not get automatic security-only PRs when new CVEs land between schedules. Maintainers should confirm all three are on before relying on Dependabot for advisory triage.
