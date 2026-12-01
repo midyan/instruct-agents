@@ -50,14 +50,15 @@ Without alerts + security updates enabled at the org level, this repo still gets
 
 ### Version updates (`dependabot.yml`)
 
-|                  |                                                                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Schedule**     | Weekly, Monday **09:00** `America/Sao_Paulo`                                                                                                        |
-| **Ecosystem**    | `npm` at repo root (`directory: "/"`)                                                                                                               |
-| **Dev group**    | One PR (`dev-dependencies`) for **patch + minor** bumps to eslint, `@eslint/*`, typescript-eslint, prettier, vitest, typescript, `@types/*`, nanoid |
-| **Runtime**      | `zod` and `@agentclientprotocol/*` are **not** in the dev group — Dependabot opens **one PR per package**                                           |
-| **Majors (dev)** | Ungrouped (separate PRs) so toolchain breaks get focused review                                                                                     |
-| **Actions**      | Not managed by Dependabot here — workflows use SHA pins (see version-pinning rules)                                                                 |
+|                  |                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Schedule**     | Weekly, Monday **09:00** `America/Sao_Paulo`                                                                                                                                                             |
+| **Ecosystem**    | `npm` at repo root (`directory: "/"`)                                                                                                                                                                    |
+| **Dev group**    | One PR (`dev-dependencies`) for **patch + minor** bumps to eslint, `@eslint/*`, typescript-eslint, prettier, vitest, typescript, `@types/*`, nanoid                                                      |
+| **Runtime**      | `zod` and `@agentclientprotocol/*` are **not** in the dev group — Dependabot opens **one PR per package**                                                                                                |
+| **Majors (dev)** | Ungrouped (separate PRs) so toolchain breaks get focused review                                                                                                                                          |
+| **TypeScript 7** | **Ignored** in `dependabot.yml` (`7.*`) until `typescript-eslint` supports TS 7 — track re-upgrade in [issue #30](https://github.com/midyan/instruct-agents/issues/30) (after closing Dependabot PR #22) |
+| **Actions**      | Not managed by Dependabot here — workflows use SHA pins (see version-pinning rules)                                                                                                                      |
 
 ### Review rules
 
