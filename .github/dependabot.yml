@@ -45,4 +45,10 @@ updates:
           - "@types/*"
           - "nanoid"
 
+    # TypeScript 7 is blocked until typescript-eslint supports it (closed Dependabot PR #22).
+    # https://github.com/typescript-eslint/typescript-eslint/issues/10940
+    ignore:
+      - dependency-name: "typescript"
+        versions: ["7.*"]
+
     # Do NOT group production dependencies — each ACP/zod bump gets its own PR by default.
