@@ -6,6 +6,8 @@ Define agents that call a coding vendor (Cursor, Claude, or Codex), run a task i
 
 **Current version:** 0.2.0 — adds a public `defineVendor` API so consumers can register custom vendors alongside the shipped Cursor, Claude, and Codex catalogs.
 
+**Supply chain:** dependency policy, inventory, CI audit gates, and weekly Dependabot (dev group vs isolated runtime PRs) are documented in [`docs/dependency-security.md`](docs/dependency-security.md). Maintainers: `npm run security:audit`.
+
 ## Install
 
 ```bash
@@ -14,7 +16,7 @@ npm install @yannunes/instruct-agents
 
 ## Usage
 
-Import `defineStructuredAgent`, pick a vendor catalog (`Composer` / `Cursor`, `Claude`, or `Codex`), and describe the task with a prompt plus an output schema.
+Import `defineStructuredAgent`, pick a vendor catalog (`Composer` / `Cursor`, `Claude`, `Codex`, or `Jev`), and describe the task with a prompt plus an output schema (JEV uses `responseOptions` instead — see below).
 
 **Task with no input:**
 
@@ -63,9 +65,71 @@ const result = await plan({ ticketId: "ENG-42" });
 
 Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings.
 
+## System 1 (JEV)
+
+Use **JEV** for fast, constrained routing decisions (pick one of N labels + a confidence score). Prefer **Codex / Claude / Cursor** when the agent must edit code, call tools, or return an open-ended Zod schema.
+
+JEV definitions take `responseOptions` instead of `responseSchema`. The runtime always validates:
+
+```ts
+{ next: /* one of responseOptions */, confidence: /* number in [0, 1] */ }
+```
+
+| Catalog          | Id         |
+| ---------------- | ---------- |
+| `Jev.model.fast` | `jev-fast` |
+| `Jev.model.v1`   | `jev-v1`   |
+
+### Environment
+
+| Variable                                  | Required        | Notes                                          |
+| ----------------------------------------- | --------------- | ---------------------------------------------- |
+| `JEV_API_KEY`                             | yes (live runs) | Bearer token for TypeSafe System One           |
+| `TYPESAFE_API_KEY` / `OPENROUTER_API_KEY` | fallback        | Accepted by the shim if `JEV_API_KEY` is unset |
+| `JEV_BASE_URL`                            | no              | Defaults to `https://api.typesafe.ai`          |
+| `JEV_MODEL`                               | set by runtime  | From `definition.model` — do not set manually  |
+
+See [`.env.example`](.env.example) for local names. When developing **this repository**, offline runs use the in-repo ACP **fixture** at [`test/fixtures/jev-decision.mjs`](test/fixtures/jev-decision.mjs) via a `process` override (no live API key). Fixture paths are **repo-only** — after `npm install` in another project, point `process.args` at your own shim or copy the fixture into your tree.
+
+### Reference agent
+
+```ts
+import { z } from "zod";
+import { defineStructuredAgent, Jev } from "@yannunes/instruct-agents";
+
+export const routeNextStep = defineStructuredAgent({
+  name: "jev-route-next",
+  vendor: Jev.vendor,
+  model: Jev.model.fast,
+  cwd: process.cwd(),
+  defaultTimeoutMs: 45_000,
+  responseOptions: ["implement", "review_only", "escalate_system2"] as const,
+  inputSchema: z.object({
+    summary: z.string(),
+  }),
+  prompt: (input) =>
+    `Choose the next orchestration step for this task.\n${input.summary}\n` +
+    `Return JSON with next (one of: implement, review_only, escalate_system2) and confidence 0-1.`,
+});
+
+// Live: await routeNextStep({ summary: "..." });
+// Repo checkout / tests (fixture path is not published with the package):
+// await routeNextStep(
+//   { summary: "..." },
+//   {
+//     process: {
+//       command: process.execPath,
+//       args: ["test/fixtures/jev-decision.mjs"],
+//     },
+//   },
+// );
+```
+
+The full reference (including the process override comment) is [`examples/jev-route-next-step.ts`](examples/jev-route-next-step.ts); coverage lives in [`test/runtime/define-jev-agent.test.ts`](test/runtime/define-jev-agent.test.ts).
+
 ## Custom vendors
 
-Ship your own vendor id, model catalog, and local ACP adapter spawn path with `defineVendor`. Built-in catalogs (`Composer` / `Cursor`, `Claude`, `Codex`) use the same primitive. Register the vendor once at module load, then pass its `vendor` / `model` into `defineStructuredAgent`.
+Ship your own vendor id, model catalog, and local ACP adapter spawn path with `defineVendor`. Built-in catalogs (`Composer` / `Cursor`, `Claude`, `Codex`, `Jev`) use the same primitive. Register the vendor once at module load, then pass its `vendor` / `model` into `defineStructuredAgent`.
 
 ```ts
 import { z } from "zod";
@@ -106,4 +170,4 @@ const result = await review();
 
 `resolveProcess` must return a `{ command, args, env? }` spawn description for a local ACP adapter. Registering the same vendor id twice throws `DuplicateVendorError`. Unknown ids fail at resolve time with `UnknownVendorError`.
 
-Exports also include `Codex`, `Claude`, `Composer`, and `Cursor` model catalogs, `defineVendor` / vendor types, structured-output errors, and git/worktree helpers for custom pipelines.
+Exports also include `Codex`, `Claude`, `Composer`, `Cursor`, and `Jev` model catalogs, `defineVendor` / vendor types, structured-output errors, and git/worktree helpers for custom pipelines.

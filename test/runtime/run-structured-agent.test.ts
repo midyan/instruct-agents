@@ -4,6 +4,8 @@ import { z } from "zod";
 import { fixturePath } from "../helpers/fixtures.js";
 import {
   Composer,
+  InvalidAgentDefinitionError,
+  Jev,
   OverallRuntimeBudgetExhaustedError,
   TurnTimeoutError,
   defineStructuredAgent,
@@ -35,6 +37,32 @@ function fixtureProcess(name: string) {
 }
 
 describe("runStructuredAgent", () => {
+  it("rejects malformed JEV definitions at run time", async () => {
+    const agent = defineStructuredAgent({
+      cwd: process.cwd(),
+      vendor: Jev.vendor,
+      model: Jev.model.v1,
+      responseOptions: ["implement", "review_only"] as const,
+      prompt: "Decide.",
+    });
+
+    const malformed = {
+      ...agent.definition,
+      responseSchema: undefined,
+      responseOptions: undefined,
+    };
+
+    await expect(
+      runStructuredAgent(
+        malformed as unknown as typeof agent.definition,
+        "task",
+        {
+          process: fixtureProcess("structured-success.mjs"),
+        },
+      ),
+    ).rejects.toBeInstanceOf(InvalidAgentDefinitionError);
+  });
+
   it("resolves the Cursor vendor adapter without a process override", () => {
     expect(resolveAgentProcess(baseDefinition)).toEqual({
       command: "agent",
