@@ -6,12 +6,12 @@ Values here reflect manual checks and ACP behavior in automated tests with stand
 
 ## Summary
 
-| Vendor | Permission prompts over ACP | Default in this package | MCP per agent run (`mcpServers` option) | Vendor global MCP config |
-| --- | --- | --- | --- | --- |
-| **Cursor** (`agent acp`) | Yes, for tool calls | Approve all (configurable policy) | Passed through `session/new` | Cursor may load MCP servers from user/project settings in addition to servers you pass here (not fully verified in CI) |
-| **Claude Code** (`claude-agent-acp`) | Yes, for tool calls | Approve all (configurable policy) | Passed through `session/new` | Claude Code can load MCP servers from its own config files; those are outside this package (not fully verified in CI) |
-| **Codex** (`codex-acp`) | Yes, for tool calls | Approve all (configurable policy) | Passed through `session/new` | Codex may merge MCP entries from its global configuration (not fully verified in CI) |
-| **JEV** (hosted routing) | No tool permissions in practice | N/A | Not used for JEV sessions | N/A |
+| Vendor                               | Permission prompts over ACP     | Default in this package           | MCP per agent run (`mcpServers` option) | Vendor global MCP config                                                                                               |
+| ------------------------------------ | ------------------------------- | --------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Cursor** (`agent acp`)             | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Cursor may load MCP servers from user/project settings in addition to servers you pass here (not fully verified in CI) |
+| **Claude Code** (`claude-agent-acp`) | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Claude Code can load MCP servers from its own config files; those are outside this package (not fully verified in CI)  |
+| **Codex** (`codex-acp`)              | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Codex may merge MCP entries from its global configuration (not fully verified in CI)                                   |
+| **JEV** (hosted routing)             | No tool permissions in practice | N/A                               | Not used for JEV sessions               | N/A                                                                                                                    |
 
 ## Permission policy
 
