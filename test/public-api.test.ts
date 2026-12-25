@@ -29,6 +29,7 @@ const PUBLIC_VALUE_EXPORTS = [
   "PACKAGE_NAME",
   "PACKAGE_VERSION",
   "getPackageInfo",
+  "DEFAULT_PERMISSION_POLICY",
   "runCommand",
   "getHeadSha",
   "listDirtyPaths",

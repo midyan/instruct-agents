@@ -5,6 +5,18 @@ import type {
   SessionNotification,
 } from "@agentclientprotocol/sdk";
 
+import {
+  createPermissionOutcomeEvent,
+  createPermissionRequestEvent,
+} from "./agent-event-helpers.js";
+import type { AgentEvent } from "./agent-events.js";
+import {
+  buildPermissionResponseForDecision,
+  DEFAULT_PERMISSION_POLICY,
+  resolvePermissionDecision,
+  resolvePermissionDecisionSync,
+  type PermissionPolicy,
+} from "./permission-policy.js";
 import { resolveTraceStream, writeTraceUpdate } from "./trace.js";
 import type { ClientInfo } from "./types.js";
 
@@ -18,6 +30,8 @@ export type StructuredAgentClientOptions = {
   clientInfo: ClientInfo;
   trace?: boolean | NodeJS.WritableStream;
   onSessionUpdate?: (notification: SessionNotification) => void;
+  permissionPolicy?: PermissionPolicy;
+  onAgentEvent?: (event: AgentEvent) => void;
 };
 
 /** Picks allow-once when present, otherwise the first option. */
@@ -32,22 +46,31 @@ export function selectPermissionOptionId(
   return options[0]?.optionId ?? null;
 }
 
-/** Auto-approves tool permissions for non-interactive operation. */
+/** Auto-approves tool permissions unless a policy refuses the action. */
 export function buildPermissionResponse(
   params: RequestPermissionRequest,
+  policy: PermissionPolicy = DEFAULT_PERMISSION_POLICY,
 ): RequestPermissionResponse {
-  const optionId = selectPermissionOptionId(params.options);
+  const decision = resolvePermissionDecisionSync(params, policy);
+  return buildPermissionResponseForDecision(params, decision).response;
+}
 
-  if (optionId === null) {
-    return { outcome: { outcome: "cancelled" } };
-  }
-
-  return {
-    outcome: {
-      outcome: "selected",
-      optionId,
-    },
-  };
+/** Resolves policy and returns the ACP permission response. */
+export async function resolvePermissionResponse(
+  params: RequestPermissionRequest,
+  options: Pick<
+    StructuredAgentClientOptions,
+    "permissionPolicy" | "onAgentEvent"
+  >,
+): Promise<RequestPermissionResponse> {
+  const policy = options.permissionPolicy ?? DEFAULT_PERMISSION_POLICY;
+  options.onAgentEvent?.(createPermissionRequestEvent(params));
+  const decision = await resolvePermissionDecision(params, policy);
+  const built = buildPermissionResponseForDecision(params, decision);
+  options.onAgentEvent?.(
+    createPermissionOutcomeEvent(params, built.outcome, built.optionId),
+  );
+  return built.response;
 }
 
 /** Skips Cursor blocking question prompts during unattended runs. */
@@ -84,7 +107,7 @@ export function createStructuredAgentClientApp(
       name: options.clientInfo.name,
     })
     .onRequest(acp.methods.client.session.requestPermission, (ctx) =>
-      buildPermissionResponse(ctx.params),
+      resolvePermissionResponse(ctx.params, options),
     )
     .onRequest(
       CURSOR_ASK_QUESTION_METHOD,
