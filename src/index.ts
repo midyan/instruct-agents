@@ -44,6 +44,27 @@ export type { ResolvedVendorProcess } from "./vendors/types.js";
 
 export { DEFAULT_TIMEOUT_MS } from "./runtime/types.js";
 
+export { DEFAULT_PERMISSION_POLICY } from "./runtime/permission-policy.js";
+
+export type {
+  AgentEvent,
+  AgentMcpServer,
+  AgentSessionInfo,
+  PermissionPolicy,
+} from "./runtime/types.js";
+
+export type {
+  AgentMessageEvent,
+  AgentPermissionOutcomeEvent,
+  AgentPermissionRequestEvent,
+  AgentSessionStartedEvent,
+  AgentThoughtEvent,
+  AgentToolCallEvent,
+  ToolKind,
+} from "./runtime/agent-events.js";
+
+export type { PermissionDecision } from "./runtime/permission-policy.js";
+
 export {
   assertGitSnapshotUnchanged,
   captureGitSnapshot,

@@ -77,12 +77,43 @@ export {
   CURSOR_ASK_QUESTION_METHOD,
   CURSOR_CREATE_PLAN_METHOD,
   CURSOR_LOGIN_METHOD_ID,
+  resolvePermissionResponse,
   selectPermissionOptionId,
 } from "./client.js";
 export type {
   PermissionOption,
   StructuredAgentClientOptions,
 } from "./client.js";
+export {
+  createSessionStartedEvent,
+  mapSessionNotificationToAgentEvent,
+} from "./agent-events.js";
+export type {
+  AgentEvent,
+  AgentMessageEvent,
+  AgentPermissionOutcomeEvent,
+  AgentPermissionRequestEvent,
+  AgentSessionStartedEvent,
+  AgentTerminalEvent,
+  AgentThoughtEvent,
+  AgentToolCallEvent,
+  AgentUnknownUpdateEvent,
+  ToolKind,
+} from "./agent-events.js";
+export type { AgentMcpServer, AgentSessionInfo } from "./acp-session.js";
+export {
+  DEFAULT_PERMISSION_POLICY,
+  buildPermissionResponseForDecision,
+  resolvePermissionDecision,
+  resolvePermissionDecisionSync,
+} from "./permission-policy.js";
+export type {
+  PermissionDecision,
+  PermissionOutcomeKind,
+  PermissionPolicy,
+  PermissionPolicyContext,
+} from "./permission-policy.js";
+export { mergeAgentSpawnEnv } from "./spawn-env.js";
 export {
   CLEANUP_MARGIN_MS,
   computeEffectiveTimeoutMs,

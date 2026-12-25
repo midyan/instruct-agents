@@ -1,7 +1,15 @@
 import type { z } from "zod";
 
+import type { AgentEvent } from "./agent-events.js";
+import type { AgentMcpServer, AgentSessionInfo } from "./acp-session.js";
 import type { JevDecision, JevResponseOptions } from "./jev-response-schema.js";
+import type { PermissionPolicy } from "./permission-policy.js";
 import type { TranscriptRun } from "./transcript.js";
+
+export type { AgentEvent } from "./agent-events.js";
+export type { AgentMcpServer, AgentSessionInfo } from "./acp-session.js";
+export type { PermissionPolicy } from "./permission-policy.js";
+export { DEFAULT_PERMISSION_POLICY } from "./permission-policy.js";
 
 export type { TranscriptRun };
 export type {
@@ -86,12 +94,22 @@ export type RunStructuredAgentOptions = {
   transcriptRun?: TranscriptRun;
   transcriptMode?: "full" | "lifecycle";
   onLog?: (event: AgentLogEvent) => void;
+  /** Structured agent and permission events while the session runs. */
+  onEvent?: (event: AgentEvent) => void;
   onStderr?: (chunk: Buffer) => void;
   process?: ProcessOverride;
   /** Stops the agent adapter and any process group it started. */
   signal?: AbortSignal;
   /** Called as soon as the agent adapter process has started. */
   onAgentStarted?: (info: AgentProcessInfo) => void;
+  /** Called once the ACP session is created and includes the session id. */
+  onSessionStarted?: (info: AgentSessionInfo) => void;
+  /** MCP servers passed to `session/new` for this run. */
+  mcpServers?: AgentMcpServer[];
+  /** Merged into the adapter process environment for this call. */
+  env?: Record<string, string>;
+  /** Controls which tool permission requests are approved. Defaults to approve all. */
+  permissionPolicy?: PermissionPolicy;
 };
 
 type StructuredAgentDefinitionFields = {
