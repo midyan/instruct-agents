@@ -1,8 +1,15 @@
 import { createRequire } from "node:module";
 
+import { installProcessSignalHandlers } from "./runtime/agent-children.js";
+
+installProcessSignalHandlers();
+
 export { defineStructuredAgent } from "./runtime/structured-agent.js";
 
 export {
+  AgentAbortedError,
+  AgentConnectionError,
+  AgentSpawnError,
   DuplicateVendorError,
   InvalidAgentDefinitionError,
   OverallRuntimeBudgetExhaustedError,
@@ -10,6 +17,11 @@ export {
   TurnTimeoutError,
   UnsupportedVendorOptionError,
 } from "./runtime/errors.js";
+
+export {
+  installProcessSignalHandlers,
+  shutdownAllProcessGroups,
+} from "./runtime/agent-children.js";
 
 export type {
   StructuredOutputAttempt,
@@ -99,6 +111,7 @@ export type {
   NoInputStructuredAgentDefinition,
   ProcessOverride,
   ReasoningEffort,
+  AgentProcessInfo,
   RunStructuredAgentOptions,
   StructuredAgentDefinition,
   StructuredAgentDefinitionBase,

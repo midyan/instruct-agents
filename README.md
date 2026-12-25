@@ -65,6 +65,14 @@ const result = await plan({ ticketId: "ENG-42" });
 
 Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings.
 
+### Stopping agents and cleaning up
+
+- Pass `signal` with an `AbortController`'s signal to stop the agent adapter and any child processes it started.
+- Use `onAgentStarted` to receive the adapter `pid` and process-group id as soon as spawn succeeds.
+- Import `shutdownAllProcessGroups()` to stop every agent process group the package is tracking, for example when your host shuts down. The package also installs `installProcessSignalHandlers()` on import so `SIGINT` / `SIGTERM` trigger the same cleanup when not running under Vitest.
+
+Catchable errors for failed runs include `TurnTimeoutError`, `AgentSpawnError` (missing CLI or spawn failure), `AgentAbortedError`, and `AgentConnectionError` when the adapter exits before the turn completes.
+
 ## System 1 (JEV)
 
 Use **JEV** for fast, constrained routing decisions (pick one of N labels + a confidence score). Prefer **Codex / Claude / Cursor** when the agent must edit code, call tools, or return an open-ended Zod schema.

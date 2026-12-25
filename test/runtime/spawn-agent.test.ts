@@ -8,6 +8,7 @@ import {
   resetProcessRegistryForTests,
   runRegisteredCleanups,
 } from "../../src/runtime/agent-children.js";
+import { AgentSpawnError } from "../../src/runtime/errors.js";
 import { isProcessAlive } from "../../src/runtime/process-group.js";
 import { spawnAgentProcess } from "../../src/runtime/spawn-agent.js";
 
@@ -33,21 +34,27 @@ function createMockChild(pid = 4242) {
 }
 
 describe("spawnAgentProcess", () => {
-  it("throws when spawn does not return a pid", () => {
+  it("rejects ready when spawn does not return a pid", async () => {
     resetProcessRegistryForTests();
 
-    expect(() =>
-      spawnAgentProcess(
-        { command: "agent", args: [] },
-        {
-          spawn: () => {
-            const child = createMockChild();
-            child.pid = undefined as unknown as number;
-            return child;
-          },
-        },
-      ),
-    ).toThrow("Failed to spawn agent process");
+    const child = createMockChild();
+    child.pid = undefined as unknown as number;
+
+    const agent = spawnAgentProcess(
+      { command: "agent", args: [] },
+      {
+        spawn: () => child,
+      },
+    );
+
+    setImmediate(() => {
+      child.emit(
+        "error",
+        Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+      );
+    });
+
+    await expect(agent.ready).rejects.toBeInstanceOf(AgentSpawnError);
   });
 
   it("forwards captured stderr chunks to onStderr", async () => {
