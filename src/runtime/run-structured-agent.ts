@@ -84,6 +84,13 @@ export async function runStructuredAgent<TIn, TOut>(
       onStderr: sessionOptions.onStderr,
     });
 
+    await agentProcess.ready;
+
+    options?.onAgentStarted?.({
+      pid: agentProcess.pid,
+      pgid: agentProcess.pgid,
+    });
+
     observability.attachToProcess(agentProcess.stdout);
 
     const result = await runAgentProcessWithTimeout(
@@ -101,6 +108,7 @@ export async function runStructuredAgent<TIn, TOut>(
             submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
           }),
         ),
+      { signal: options?.signal },
     );
 
     await observability.notifySuccess(result);

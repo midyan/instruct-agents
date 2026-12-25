@@ -59,13 +59,17 @@ async function submitStructuredPrompt(
   prompt: string,
 ): Promise<{ rawText: string; stopReason?: string }> {
   const textPromise = session.readText();
-  const response = await session.prompt(prompt);
-  const rawText = await textPromise;
-
-  return {
-    rawText,
-    stopReason: response.stopReason,
-  };
+  try {
+    const response = await session.prompt(prompt);
+    const rawText = await textPromise.catch(() => "");
+    return {
+      rawText,
+      stopReason: response.stopReason,
+    };
+  } catch (error) {
+    await textPromise.catch(() => undefined);
+    throw error;
+  }
 }
 
 async function runStructuredPromptLoop<T>(
@@ -127,6 +131,7 @@ export async function runAgentSession<T>(
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<{ value: T; agentProcess: AgentProcess }> {
   const agentProcess = spawnAgentProcess(toSpawnOptions(options));
+  await agentProcess.ready;
   const value = await runAcpSession(agentProcess, options, run);
   return { value, agentProcess };
 }

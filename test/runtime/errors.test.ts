@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AgentAbortedError,
+  AgentConnectionError,
   AgentRuntimeNotImplementedError,
+  AgentSpawnError,
   DuplicateVendorError,
   OverallRuntimeBudgetExhaustedError,
   StructuredOutputError,
@@ -71,6 +74,30 @@ describe("AgentRuntimeNotImplementedError", () => {
   it("uses a stable error name", () => {
     const error = new AgentRuntimeNotImplementedError();
     expect(error.name).toBe("AgentRuntimeNotImplementedError");
+  });
+});
+
+describe("AgentSpawnError", () => {
+  it("wraps the spawn cause", () => {
+    const cause = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    const error = new AgentSpawnError("missing cli", cause);
+    expect(error.name).toBe("AgentSpawnError");
+    expect(error.cause).toBe(cause);
+  });
+});
+
+describe("AgentAbortedError", () => {
+  it("uses agent_aborted as its message", () => {
+    const error = new AgentAbortedError();
+    expect(error.name).toBe("AgentAbortedError");
+    expect(error.message).toBe("agent_aborted");
+  });
+});
+
+describe("AgentConnectionError", () => {
+  it("uses a stable error name", () => {
+    const error = new AgentConnectionError();
+    expect(error.name).toBe("AgentConnectionError");
   });
 });
 

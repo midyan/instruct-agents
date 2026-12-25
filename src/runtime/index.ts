@@ -8,7 +8,10 @@ export type {
 } from "./composable-pipeline.js";
 export { defineStructuredAgent } from "./structured-agent.js";
 export {
+  AgentAbortedError,
+  AgentConnectionError,
   AgentRuntimeNotImplementedError,
+  AgentSpawnError,
   DuplicateVendorError,
   InvalidAgentDefinitionError,
   OverallRuntimeBudgetExhaustedError,

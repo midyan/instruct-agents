@@ -5,6 +5,7 @@ import {
   registerCleanupCallback,
   registerProcessGroup,
 } from "./agent-children.js";
+import { AgentSpawnError } from "./errors.js";
 import {
   createNdjsonTransport,
   type NdjsonTransport,
@@ -29,6 +30,8 @@ export type AgentProcess = {
   stdout: NodeJS.ReadableStream;
   stderr: NodeJS.ReadableStream | null;
   ndjson: NdjsonTransport;
+  /** Resolves once spawn succeeded; rejects if the adapter cannot start. */
+  ready: Promise<void>;
   waitForExit: () => Promise<number | null>;
   terminateGracefully: () => Promise<void>;
   killImmediately: () => void;
@@ -40,10 +43,8 @@ export type SpawnableChild = {
   stdin: NodeJS.WritableStream;
   stdout: NodeJS.ReadableStream;
   stderr: NodeJS.ReadableStream | null;
-  once: (
-    event: "exit",
-    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
-  ) => void;
+  once: (event: string, listener: (...args: unknown[]) => void) => void;
+  on: (event: string, listener: (...args: unknown[]) => void) => void;
 };
 
 export type SpawnFn = (
@@ -70,8 +71,8 @@ function attachStderrHandlers(
 
 function waitForChildExit(child: SpawnableChild): Promise<number | null> {
   return new Promise((resolve) => {
-    child.once("exit", (code) => {
-      resolve(code);
+    child.once("exit", (code: unknown) => {
+      resolve(code as number | null);
     });
   });
 }
@@ -95,24 +96,87 @@ export function spawnAgentProcess(
     detached: true,
   });
 
-  if (
-    spawned.pid === undefined ||
-    spawned.stdin === null ||
-    spawned.stdout === null
-  ) {
+  if (spawned.stdin === null || spawned.stdout === null) {
     throw new Error("Failed to spawn agent process");
   }
 
-  const pid = spawned.pid;
-  const pgid = pid;
   const child: SpawnableChild = {
-    pid,
+    pid: spawned.pid,
     stdin: spawned.stdin,
     stdout: spawned.stdout,
     stderr: spawned.stderr,
     once: spawned.once.bind(spawned),
+    on: spawned.on.bind(spawned),
   };
-  const unregisterProcessGroup = registerProcessGroup(pgid);
+
+  let pid = spawned.pid ?? 0;
+  let pgid = pid;
+  let unregisterProcessGroup: (() => void) | undefined;
+
+  const ready = new Promise<void>((resolve, reject) => {
+    let settled = false;
+
+    const finish = (run: () => void): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      run();
+    };
+
+    child.once("error", (error: unknown) => {
+      const spawnError = error as NodeJS.ErrnoException;
+      finish(() => {
+        unregisterProcessGroup?.();
+        unregisterProcessGroup = undefined;
+        reject(
+          new AgentSpawnError(
+            `Failed to start agent process "${options.command}": ${spawnError.message}`,
+            spawnError,
+          ),
+        );
+      });
+    });
+
+    child.once("spawn", () => {
+      finish(() => {
+        if (spawned.pid === undefined) {
+          reject(
+            new AgentSpawnError(
+              "Failed to start agent process",
+              new Error("missing pid after spawn"),
+            ),
+          );
+          return;
+        }
+
+        pid = spawned.pid;
+        pgid = pid;
+        if (unregisterProcessGroup === undefined) {
+          unregisterProcessGroup = registerProcessGroup(pgid);
+        }
+        resolve();
+      });
+    });
+
+    if (spawned.pid !== undefined) {
+      queueMicrotask(() => {
+        finish(() => {
+          resolve();
+        });
+      });
+    }
+  });
+
+  child.on("error", () => {
+    // Errors are surfaced through `ready`; this prevents an unhandled event.
+  });
+
+  if (spawned.pid !== undefined) {
+    pid = spawned.pid;
+    pgid = pid;
+    unregisterProcessGroup = registerProcessGroup(pgid);
+  }
   const ndjson = createNdjsonTransport(
     child.stdin as Writable,
     child.stdout as Readable,
@@ -144,7 +208,8 @@ export function spawnAgentProcess(
       killProcessGroup(pgid, "SIGKILL");
     }
 
-    unregisterProcessGroup();
+    unregisterProcessGroup?.();
+    unregisterProcessGroup = undefined;
   };
 
   const unregisterCleanup = registerCleanupCallback(() => {
@@ -152,12 +217,17 @@ export function spawnAgentProcess(
   });
 
   return {
-    pid,
-    pgid,
+    get pid() {
+      return pid;
+    },
+    get pgid() {
+      return pgid;
+    },
     stdin: child.stdin,
     stdout: child.stdout,
     stderr,
     ndjson,
+    ready,
     waitForExit: () => waitForChildExit(child),
     terminateGracefully: async () => {
       await cleanup("graceful");
