@@ -18,7 +18,6 @@ export type {
   JevResponseOptions,
   JevResponseSchema,
 } from "./jev-response-schema.js";
-
 /**
  * Vendor identifier. Built-ins: `"openai" | "anthropic" | "cursor" | "jev"`.
  * Custom vendors registered via `defineVendor` use their own id strings.
