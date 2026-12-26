@@ -1,5 +1,6 @@
 import type { SessionNotification } from "@agentclientprotocol/sdk";
 
+import { mapSessionNotificationToAgentEvent } from "./agent-events.js";
 import {
   createHeartbeatScheduler,
   createStdoutActivityTracker,
@@ -107,6 +108,10 @@ export async function createAgentRunObservability(
   return {
     handleSessionUpdate(notification) {
       void transcript?.recordSessionUpdate(notification);
+      const event = mapSessionNotificationToAgentEvent(notification);
+      if (event !== null) {
+        options.runOptions?.onEvent?.(event);
+      }
     },
     wrapSubmitPrompt(submitPrompt) {
       return async (prompt, attemptIndex) => {

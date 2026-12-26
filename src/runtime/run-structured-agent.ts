@@ -7,6 +7,7 @@ import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
 import { runAgentProcessWithTimeout } from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
+import { mergeAgentSpawnEnv } from "./spawn-env.js";
 import type { z } from "zod";
 
 import type {
@@ -36,6 +37,12 @@ function buildSessionOptions<TIn, TOut>(
     trace: options?.trace,
     onStderr: options?.onStderr,
     onSessionUpdate,
+    mcpServers: options?.mcpServers,
+    permissionPolicy: options?.permissionPolicy,
+    onAgentEvent: options?.onEvent,
+    onSessionStarted: (sessionId) => {
+      options?.onSessionStarted?.({ sessionId });
+    },
   };
 }
 
@@ -79,7 +86,7 @@ export async function runStructuredAgent<TIn, TOut>(
       command: process.command,
       args: process.args,
       cwd: sessionOptions.cwd,
-      env: process.env,
+      env: mergeAgentSpawnEnv(process.env, options?.env),
       captureStderr: sessionOptions.onStderr !== undefined,
       onStderr: sessionOptions.onStderr,
     });
