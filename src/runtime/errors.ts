@@ -103,3 +103,30 @@ export class OverallRuntimeBudgetExhaustedError extends Error {
     this.name = "OverallRuntimeBudgetExhaustedError";
   }
 }
+
+/** Thrown when the local agent adapter process cannot be started. */
+export class AgentSpawnError extends Error {
+  readonly cause: NodeJS.ErrnoException | Error;
+
+  constructor(message: string, cause: NodeJS.ErrnoException | Error) {
+    super(message);
+    this.name = "AgentSpawnError";
+    this.cause = cause;
+  }
+}
+
+/** Thrown when a run is cancelled through an `AbortSignal`. */
+export class AgentAbortedError extends Error {
+  constructor() {
+    super("agent_aborted");
+    this.name = "AgentAbortedError";
+  }
+}
+
+/** Thrown when the agent adapter exits or closes before the turn completes. */
+export class AgentConnectionError extends Error {
+  constructor(message = "agent_connection_closed") {
+    super(message);
+    this.name = "AgentConnectionError";
+  }
+}

@@ -12,7 +12,10 @@ import {
   type AgentProcess,
   type SpawnAgentProcessOptions,
 } from "./spawn-agent.js";
-import type { ClientInfo } from "./types.js";
+import type { AgentMcpServer } from "./acp-session.js";
+import { createSessionStartedEvent } from "./agent-events.js";
+import type { PermissionPolicy } from "./permission-policy.js";
+import type { AgentEvent, ClientInfo } from "./types.js";
 
 export type AcpSessionOptions = {
   cwd: string;
@@ -20,6 +23,10 @@ export type AcpSessionOptions = {
   trace?: boolean | NodeJS.WritableStream;
   onSessionUpdate?: StructuredAgentClientOptions["onSessionUpdate"];
   onStderr?: (chunk: Buffer) => void;
+  mcpServers?: AgentMcpServer[];
+  permissionPolicy?: PermissionPolicy;
+  onAgentEvent?: (event: AgentEvent) => void;
+  onSessionStarted?: (sessionId: string) => void;
 };
 
 export type RunAgentSessionOptions = AcpSessionOptions & {
@@ -59,21 +66,43 @@ async function submitStructuredPrompt(
   prompt: string,
 ): Promise<{ rawText: string; stopReason?: string }> {
   const textPromise = session.readText();
-  const response = await session.prompt(prompt);
-  const rawText = await textPromise;
+  try {
+    const response = await session.prompt(prompt);
+    const rawText = await textPromise.catch(() => "");
+    return {
+      rawText,
+      stopReason: response.stopReason,
+    };
+  } catch (error) {
+    await textPromise.catch(() => undefined);
+    throw error;
+  }
+}
 
-  return {
-    rawText,
-    stopReason: response.stopReason,
-  };
+function createSessionBuilder(
+  ctx: acp.ClientContext,
+  options: Pick<AcpSessionOptions, "cwd" | "mcpServers">,
+) {
+  return ctx.buildSession({
+    cwd: options.cwd,
+    mcpServers: options.mcpServers ?? [],
+  });
 }
 
 async function runStructuredPromptLoop<T>(
   ctx: acp.ClientContext,
-  cwd: string,
+  options: Pick<
+    AcpSessionOptions,
+    "cwd" | "mcpServers" | "onAgentEvent" | "onSessionStarted"
+  >,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<T> {
-  return ctx.buildSession(cwd).withSession(async (session) => {
+  const builder = createSessionBuilder(ctx, options);
+  return builder.withSession(async (session) => {
+    const sessionStarted = createSessionStartedEvent(session.sessionId);
+    options.onAgentEvent?.(sessionStarted);
+    options.onSessionStarted?.(session.sessionId);
+
     const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) =>
       submitStructuredPrompt(session, prompt);
 
@@ -91,6 +120,8 @@ export async function runAcpSession<T>(
     clientInfo: options.clientInfo,
     trace: options.trace,
     onSessionUpdate: options.onSessionUpdate,
+    permissionPolicy: options.permissionPolicy,
+    onAgentEvent: options.onAgentEvent,
   });
   const stream = createAcpStream(agentProcess);
 
@@ -105,7 +136,7 @@ export async function runAcpSession<T>(
     });
 
     await authenticateCursorLogin(ctx, initResult);
-    return runStructuredPromptLoop(ctx, options.cwd, run);
+    return runStructuredPromptLoop(ctx, options, run);
   });
 }
 
@@ -127,6 +158,7 @@ export async function runAgentSession<T>(
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<{ value: T; agentProcess: AgentProcess }> {
   const agentProcess = spawnAgentProcess(toSpawnOptions(options));
+  await agentProcess.ready;
   const value = await runAcpSession(agentProcess, options, run);
   return { value, agentProcess };
 }
