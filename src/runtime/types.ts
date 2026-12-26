@@ -73,6 +73,11 @@ export type ProcessOverride = {
   args?: string[];
 };
 
+export type AgentProcessInfo = {
+  pid: number;
+  pgid: number;
+};
+
 export type RunStructuredAgentOptions = {
   deadline?: number;
   timeoutMs?: number;
@@ -83,6 +88,10 @@ export type RunStructuredAgentOptions = {
   onLog?: (event: AgentLogEvent) => void;
   onStderr?: (chunk: Buffer) => void;
   process?: ProcessOverride;
+  /** Stops the agent adapter and any process group it started. */
+  signal?: AbortSignal;
+  /** Called as soon as the agent adapter process has started. */
+  onAgentStarted?: (info: AgentProcessInfo) => void;
 };
 
 type StructuredAgentDefinitionFields = {

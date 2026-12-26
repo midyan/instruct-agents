@@ -4,7 +4,10 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 
 import { resetProcessRegistryForTests } from "../../src/runtime/agent-children.js";
-import { TurnTimeoutError } from "../../src/runtime/errors.js";
+import {
+  AgentAbortedError,
+  TurnTimeoutError,
+} from "../../src/runtime/errors.js";
 import { runAgentProcessWithTimeout } from "../../src/runtime/process-timeout.js";
 import { spawnAgentProcess } from "../../src/runtime/spawn-agent.js";
 
@@ -66,5 +69,30 @@ describe("runAgentProcessWithTimeout", () => {
 
     killSpy.mockRestore();
     vi.useRealTimers();
+  });
+
+  it("rejects with agent_aborted when the signal aborts", async () => {
+    resetProcessRegistryForTests();
+    const child = createMockChild(5252);
+    const agent = spawnAgentProcess(
+      { command: "agent", args: [] },
+      { spawn: () => child },
+    );
+    const controller = new AbortController();
+
+    const runPromise = runAgentProcessWithTimeout(
+      agent,
+      60_000,
+      async () => {
+        await new Promise(() => {
+          // never resolves
+        });
+      },
+      { signal: controller.signal },
+    );
+
+    controller.abort();
+
+    await expect(runPromise).rejects.toBeInstanceOf(AgentAbortedError);
   });
 });
