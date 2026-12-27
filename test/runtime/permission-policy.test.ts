@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { buildPermissionResponse } from "../../src/runtime/client.js";
-import { resolvePermissionDecisionSync } from "../../src/runtime/permission-policy.js";
+import {
+  buildPermissionResponseForDecision,
+  resolvePermissionDecisionSync,
+} from "../../src/runtime/permission-policy.js";
 
 const permissionParams = {
   sessionId: "session-1",
@@ -51,4 +54,34 @@ describe("buildPermissionResponse with policy", () => {
       },
     });
   });
+});
+
+describe("buildPermissionResponseForDecision", () => {
+  it("reports allowed only with the allow-once option", () => {
+    expect(
+      buildPermissionResponseForDecision(permissionParams, "allow"),
+    ).toEqual({
+      response: { outcome: { outcome: "selected", optionId: "allow-once" } },
+      outcome: "allowed",
+      optionId: "allow-once",
+    });
+  });
+
+  it.each(["allow_always", "reject_once", "reject_always"] as const)(
+    "cancels instead of answering an approval with %s",
+    (kind) => {
+      expect(
+        buildPermissionResponseForDecision(
+          {
+            ...permissionParams,
+            options: [{ kind, name: "Option", optionId: "only" }],
+          },
+          "allow",
+        ),
+      ).toEqual({
+        response: { outcome: { outcome: "cancelled" } },
+        outcome: "cancelled",
+      });
+    },
+  );
 });

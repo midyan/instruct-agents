@@ -15,7 +15,7 @@ Values here reflect manual checks and ACP behavior in automated tests with stand
 
 ## Permission policy
 
-- **Default:** every `session/requestPermission` prompt is **approved** (same as 0.2.x), using an allow-once option when the vendor offers one.
+- **Default:** every `session/requestPermission` prompt is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
 - **Configure per run** with `permissionPolicy` on `run(options)`:
   - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`.
   - `decide`: custom callback receiving the session id and tool call metadata; return `"allow"` or `"deny"`.

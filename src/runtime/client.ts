@@ -34,16 +34,16 @@ export type StructuredAgentClientOptions = {
   onAgentEvent?: (event: AgentEvent) => void;
 };
 
-/** Picks allow-once when present, otherwise the first option. */
+/**
+ * Picks the option that approves this one request, or null when none is offered.
+ * "Always allow" is not a substitute: it also approves later requests that the
+ * policy has not seen.
+ */
 export function selectPermissionOptionId(
   options: PermissionOption[],
 ): string | null {
   const allowOnce = options.find((option) => option.kind === "allow_once");
-  if (allowOnce !== undefined) {
-    return allowOnce.optionId;
-  }
-
-  return options[0]?.optionId ?? null;
+  return allowOnce?.optionId ?? null;
 }
 
 /** Auto-approves tool permissions unless a policy refuses the action. */
