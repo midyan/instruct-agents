@@ -11,6 +11,8 @@ export function outcomeFromBody(body: Json | undefined): {
 } {
   const b = obj(body),
     ok = "success" in b ? obj(b.success) : undefined;
+  if (ok?.backgroundReason === "SHELL_BACKGROUND_REASON_TIMEOUT")
+    return { status: "failed" };
   const failed = [
     "failure",
     "error",
