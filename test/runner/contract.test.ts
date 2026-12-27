@@ -18,11 +18,6 @@ import {
 import type { Net, Sse } from "../../src/runner/adapters.js";
 import type { Json, RunRef } from "../../src/runner/interface.js";
 
-const fixturePath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../fixtures/runner-fixture-acp-agent.mjs",
-);
-
 let skew = 0;
 const realNow = Date.now.bind(Date);
 Date.now = () => realNow() + skew;
@@ -244,94 +239,45 @@ describe("runner contract (Phase 1)", () => {
     const d = def("cursor");
     const runAgent = runnable(d, deps);
     const { acpRunner } = await import("../../src/runner/adapters.js");
-    const { spawnAgentProcess } =
-      await import("../../src/runtime/spawn-agent.js");
-    const { runAcpSession } = await import("../../src/runtime/runner.js");
-    const { PassThrough } = await import("node:stream");
+    const { createAcpLocalHost, quiet } =
+      await import("./helpers/acp-local-host.js");
 
-    const lines: { seq: number; at: string; line: string }[] = [];
-    const host = {
-      async start(r: { cwd: string }) {
-        const proc = spawnAgentProcess({
-          command: process.execPath,
-          args: [fixturePath],
-          cwd: r.cwd,
-        });
-        await proc.ready;
-        const copy = new PassThrough();
-        let rest = "";
-        proc.stdout.on("data", (b: Buffer) => {
-          rest += b.toString();
-          const parts = rest.split("\n");
-          rest = parts.pop() ?? "";
-          for (const line of parts) {
-            lines.push({
-              seq: lines.length + 1,
-              at: new Date().toISOString(),
-              line,
-            });
-          }
-          copy.write(b);
-        });
-        let submit!: (
-          p: string,
-          i: number,
-        ) => Promise<{ rawText: string; stopReason: string }>;
-        await new Promise<void>((resolve, reject) => {
-          runAcpSession(
-            { ...proc, stdout: copy },
-            {
-              cwd: r.cwd,
-              clientInfo: { name: "t", version: "0" },
-            },
-            (s) => {
-              submit = async (p: string) => {
-                const t = await s(p, 0);
-                return {
-                  rawText: t.rawText,
-                  stopReason: t.stopReason ?? "end_turn",
-                };
-              };
-              resolve();
-              return new Promise<never>(() => {});
-            },
-          ).catch(reject);
-        });
-        (host as { _submit?: typeof submit; _proc?: typeof proc })._submit =
-          submit;
-        (host as { _proc?: typeof proc })._proc = proc;
-        return { pid: "1" };
-      },
-      async prompt(text: string) {
-        const h = host as {
-          _submit?: (p: string, i: number) => Promise<{ rawText: string }>;
-        };
-        void h._submit?.(text, 0);
-        return { promptId: "1" };
-      },
-      async *lines(_id: string, after: number) {
-        await new Promise((r) => setTimeout(r, 100));
-        yield* lines.slice(after);
-        const h = host as { _proc?: { dispose: () => Promise<void> } };
-        await h._proc?.dispose();
-      },
-      async status() {
-        return {
-          state: "succeeded" as const,
-          vendorState: "end_turn",
-          text: '{"ok":true}',
-        };
-      },
-      async answer() {},
-      async stop() {},
-    };
-
-    const runner = acpRunner("local-fixture", host, "open");
-    const o = await runAgent.run(input, { runner });
+    const o = await quiet(() =>
+      runAgent.run(input, {
+        runner: acpRunner("local-fixture", createAcpLocalHost([]), "open"),
+      }),
+    );
     const c = o.toolCalls![0]!;
     expect(o.state).toBe("succeeded");
     expect(c.result).toEqual({ missing: "not_reported" });
     expect(o.logs.overall).toBe("incomplete");
+  });
+
+  it("M2: unknown ACP field and update type kept in journal rows", async () => {
+    const d = def("cursor");
+    const runAgent = runnable(d, deps);
+    const { acpRunner } = await import("../../src/runner/adapters.js");
+    const { createAcpLocalHost, quiet } =
+      await import("./helpers/acp-local-host.js");
+    const { reasons } = await import("./helpers/contract-harness.js");
+
+    const store = new MemoryStore();
+    const o = await quiet(() =>
+      runAgent.run(input, {
+        runner: acpRunner(
+          "local-fixture",
+          createAcpLocalHost(["--unknown"]),
+          "open",
+        ),
+        store,
+      }),
+    );
+    const rows = store.runs.get(o.ref.runId)!.rows;
+    expect(
+      rows.some((r) => JSON.stringify(r.payload).includes("vendorTraceId")),
+    ).toBe(true);
+    expect(rows.some((r) => r.kind === "tool_batch")).toBe(true);
+    expect(reasons(o)).toContain("unknown_event");
   });
 
   it("M5: mapAcp reads failures from rawOutput", () => {
