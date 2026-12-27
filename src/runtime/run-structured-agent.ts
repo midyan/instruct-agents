@@ -97,12 +97,16 @@ export async function runStructuredAgent<TIn, TOut>(
 
     await agentProcess.ready;
 
-    options?.onAgentStarted?.({
-      pid: agentProcess.pid,
-      pgid: agentProcess.pgid,
-    });
-
-    observability.attachToProcess(agentProcess.stdout);
+    try {
+      options?.onAgentStarted?.({
+        pid: agentProcess.pid,
+        pgid: agentProcess.pgid,
+      });
+      observability.attachToProcess(agentProcess.stdout);
+    } catch (error) {
+      await agentProcess.dispose();
+      throw error;
+    }
 
     const result = await runAgentProcessWithTimeout(
       agentProcess,

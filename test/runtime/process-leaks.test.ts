@@ -103,4 +103,45 @@ describe("agent process leaks", () => {
       killSpy.mockRestore();
     }
   });
+
+  it("stops the agent when onAgentStarted throws", async () => {
+    let startedPid = 0;
+
+    await expect(
+      runStructuredAgent(definition, "task", {
+        ...quiet,
+        process: hangingProcess,
+        onAgentStarted: ({ pid }) => {
+          startedPid = pid;
+          throw new Error("callback failed");
+        },
+      }),
+    ).rejects.toThrow("callback failed");
+
+    expect(startedPid).toBeGreaterThan(0);
+    expect(await processExits(startedPid)).toBe(true);
+    expect(getProcessRegistryStateForTests()).toMatchObject({
+      trackedProcessGroups: [],
+      cleanupCallbackCount: 0,
+    });
+  });
+
+  it("stops the agent when onSessionStarted throws", async () => {
+    let startedPid = 0;
+
+    await expect(
+      runStructuredAgent(definition, "task", {
+        ...quiet,
+        process: hangingProcess,
+        onAgentStarted: ({ pid }) => {
+          startedPid = pid;
+        },
+        onSessionStarted: () => {
+          throw new Error("callback failed");
+        },
+      }),
+    ).rejects.toThrow("callback failed");
+
+    expect(await processExits(startedPid)).toBe(true);
+  });
 });
