@@ -1,32 +1,77 @@
 # Vendors, MCP servers, and permissions
 
-This document applies to **`@yannunes/instruct-agents`** after the Phase 1 package release (P1-2). It describes how each vendor handles tool permission prompts, whether you can attach MCP servers per agent run, and whether the vendor CLI may also load MCP servers from its own global configuration.
+This page covers three things for each vendor: which configuration loads from the project directory, which actions reach `permissionPolicy`, and how MCP servers are attached.
 
-Values here reflect manual checks and ACP behavior in automated tests with stand-in adapters. Re-verify with the vendor CLIs you rely on before production use.
+The Codex and Claude behavior is tested in `test/runtime/project-config.test.ts`, which runs the installed adapters against a mock model. The Cursor notes come from reading the CLI and are not covered by tests.
 
 ## Summary
 
-| Vendor                               | Permission prompts over ACP     | Default in this package           | MCP per agent run (`mcpServers` option) | Vendor global MCP config                                                                                               |
-| ------------------------------------ | ------------------------------- | --------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Cursor** (`agent acp`)             | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Cursor may load MCP servers from user/project settings in addition to servers you pass here (not fully verified in CI) |
-| **Claude Code** (`claude-agent-acp`) | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Claude Code can load MCP servers from its own config files; those are outside this package (not fully verified in CI)  |
-| **Codex** (`codex-acp`)              | Yes, for tool calls             | Approve all (configurable policy) | Passed through `session/new`            | Codex may merge MCP entries from its global configuration (not fully verified in CI)                                   |
-| **JEV** (hosted routing)             | No tool permissions in practice | N/A                               | Not used for JEV sessions               | N/A                                                                                                                    |
+| Vendor                               | Project configuration in `cwd`                  | Permission policy                               | `mcpServers` option          |
+| ------------------------------------ | ----------------------------------------------- | ----------------------------------------------- | ---------------------------- |
+| **Codex** (`codex-acp`)              | Ignored unless `trustProjectConfig` is set      | Enforced, or the run throws                     | Passed through `session/new` |
+| **Claude Code** (`claude-agent-acp`) | Ignored unless `trustProjectConfig` is set      | Enforced for commands, edits, web and MCP tools | Passed through `session/new` |
+| **Cursor** (`agent acp`)             | Decided by Cursor's own list of trusted folders | Applied to the requests Cursor sends            | Passed through `session/new` |
+| **JEV** (hosted routing)             | None                                            | Not used; JEV has no tools                      | Not used                     |
+
+## Project configuration
+
+`cwd` is untrusted by default. Set `trustProjectConfig: true` on the agent definition only for repositories you trust, because these files can run commands on your machine.
+
+| Vendor     | Loaded from the repository only with `trustProjectConfig`                                                                                        | Still loaded from your user configuration                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| **Codex**  | `.codex/` (`config.toml`, including MCP servers and sandbox settings; `hooks.json`; `rules/`) and `AGENTS.md`                                    | `$CODEX_HOME/config.toml` and the rest of `$CODEX_HOME`    |
+| **Claude** | `.claude/settings.json`, `.claude/settings.local.json` (including hooks), `.claude/skills` and other `.claude` content, `.mcp.json`, `CLAUDE.md` | `~/.claude/settings.json`, `~/.claude/CLAUDE.md` and so on |
+
+This also covers the same files in folders above `cwd`.
+
+User-level configuration keeps loading because you wrote it, not the repository. It often holds the sign-in, proxy or model settings a run needs.
+
+- **Codex:** the package marks `cwd` and every folder above it as untrusted in `CODEX_CONFIG` for that run. Your other `CODEX_CONFIG` keys are kept, and your own config file isn't changed. This also applies when you trusted the folder in Codex earlier. Codex still lists skills from `.agents/skills` to the model.
+- **Claude:** the package asks for user settings only. The adapter itself still reads the repository's settings for display options such as the default effort level.
+- **Cursor:** `trustProjectConfig` has no effect. Cursor refuses to start in a folder until you trust it by running `agent` there once. That choice is saved, and the package can't turn it off for one run.
+- **Custom vendors:** `resolveProcess` receives `trustProjectConfig` on the definition and has to apply it.
+
+If you relied on project configuration before this change, set `trustProjectConfig: true`, or pass what you need through `mcpServers`, `env` and the prompt.
 
 ## Permission policy
 
-- **Default:** every `session/requestPermission` prompt is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
-- **Configure per run** with `permissionPolicy` on `run(options)`:
-  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when any kind is set to `"deny"`, and allowed otherwise.
+- **Default:** every permission request is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
+- **Configure per run** with `permissionPolicy` on the run options:
+  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. Kinds you leave out are allowed. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when any kind is set to `"deny"`, and allowed otherwise.
   - `decide`: custom callback receiving the session id and tool call metadata; return `"allow"` or `"deny"`.
 - **Events:** `onEvent` receives `permission_request` and `permission_outcome` entries (allowed, denied, or cancelled).
-- **Cursor-only:** blocking `cursor/ask_question` prompts are skipped and `cursor/create_plan` is auto-accepted so unattended structured runs can finish. That is separate from tool permission prompts.
+
+A policy only sees the actions a vendor asks about:
+
+| Vendor     | Reaches the policy                                                                                    | Does not reach the policy                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Codex**  | Shell commands, including read-only ones (`execute`); file edits (`edit`); MCP tool calls (`execute`) | Hosted web search; MCP tools your Codex config approves in advance; hooks and MCP servers starting up               |
+| **Claude** | Shell commands, including read-only ones; file edits; web fetch and search; MCP tool calls            | File reads and searches with Claude's own tools; anything your settings deny; hooks and MCP servers starting up     |
+| **Cursor** | Whatever Cursor asks about; its own allowlist decides that                                            | Actions Cursor approves by itself. `cursor/ask_question` is always skipped and `cursor/create_plan` always accepted |
+
+For Claude, that list applies when the policy can deny something, meaning it has `decide` or a `"deny"` entry. The package then makes Claude ask even where your settings allow a tool. Otherwise Claude asks only when its own rules say so.
+
+### When a Codex run throws
+
+Codex asks before every command only in an untrusted project with no approval settings. If a policy can deny something and Codex would skip it, the run throws `UnsupportedVendorOptionError` before the agent starts. That happens when:
+
+- `trustProjectConfig` is `true`
+- `INITIAL_AGENT_MODE` is set
+- `CODEX_CONFIG` or `$CODEX_HOME/config.toml` sets `approval_policy`
+- a file in `$CODEX_HOME/rules` allows commands in advance. Codex adds these rules when you choose "always allow".
+
+To keep your own Codex setup unchanged, pass a separate `CODEX_HOME` in `env`. The package doesn't check configuration installed by an administrator.
+
+### After a denial
+
+- **Codex** ends the turn when a command or edit is denied, so the run fails with `Agent stopped with reason "cancelled"`. A denied MCP tool call doesn't end it.
+- **Claude** tells the model and carries on.
 
 ## MCP servers per agent
 
 Pass `mcpServers` on the run options. The package forwards the list to ACP `session/new`. Shapes match the [ACP MCP server schema](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers) (`stdio`, `http`, or `sse`).
 
-Servers you pass here are **additive to whatever the vendor CLI loads on its own** when global MCP is enabled. This package does not disable vendor-global MCP.
+Servers you pass here are **added to the ones in your user-level vendor configuration**, which this package does not disable. Servers defined in the repository load only with `trustProjectConfig` (Codex and Claude).
 
 ## Environment per call
 

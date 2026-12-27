@@ -70,10 +70,36 @@ Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related 
 - **`onEvent`** — typed streaming events (session start, message chunks, tool calls, permission prompts). The session id is on `session_started` and on every event.
 - **`onSessionStarted`** — `{ sessionId }` as soon as the ACP session is created.
 - **`mcpServers`** — MCP server definitions passed to `session/new` for this run ([ACP shapes](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers)).
-- **`permissionPolicy`** — approve or deny tool permission requests by `ToolKind` or a custom `decide` callback. **Default: approve everything** with the vendor's allow-once option.
+- **`permissionPolicy`** — approve or deny tool permission requests by `ToolKind` or a custom `decide` callback. **Default: approve everything** with the vendor's allow-once option. A Codex run throws `UnsupportedVendorOptionError` if its settings would skip a policy that can deny.
 - **`env`** — extra environment variables for the vendor adapter process on this call.
 
-See [`docs/vendors-mcp-permissions.md`](docs/vendors-mcp-permissions.md) for per-vendor permission behavior and global MCP notes.
+See [`docs/vendors-mcp-permissions.md`](https://github.com/midyan/instruct-agents/blob/development/docs/vendors-mcp-permissions.md) for which actions reach the policy with each vendor.
+
+### Trusting the project's own configuration
+
+A repository can carry agent configuration that runs commands, such as hooks and MCP servers. By default, Codex and Claude runs treat `cwd` as untrusted and don't load it. Your user-level configuration still loads.
+
+If you trust the repository, set `trustProjectConfig` on the agent:
+
+```ts
+const review = defineStructuredAgent({
+  cwd: "/path/to/your/repo",
+  trustProjectConfig: true,
+  vendor: Claude.vendor,
+  model: Claude.model.sonnet,
+  prompt: "Review the working tree.",
+  responseSchema: ResponseSchema,
+});
+```
+
+**Changed from 0.2.4 and earlier**, which always loaded project configuration:
+
+- `.codex/`, `.claude/`, `.mcp.json`, `AGENTS.md` (Codex) and `CLAUDE.md` (Claude) in `cwd` are ignored unless you set `trustProjectConfig: true`.
+- Codex now asks before every shell command, so `onEvent` reports more permission events. Without a policy they are approved, as before.
+- A policy that denies a Codex command or edit ends the run with `Agent stopped with reason "cancelled"`. Claude carries on without the denied action.
+- With a policy that can deny, Claude also asks before read-only shell commands and before tools your own settings allow.
+
+The option has no effect on Cursor, which keeps its own list of trusted folders.
 
 ### Stopping agents and cleaning up
 
