@@ -12,7 +12,14 @@ import {
   requestCancel,
   type Net,
 } from "./cursor-http.js";
-import { cursorToolSlot } from "./cursor-limitation-mappers.js";
+import {
+  cursorNestedGap,
+  cursorNestedName,
+  cursorNestedResultBody,
+  cursorPayloadSlot,
+  newCursorMapState,
+  type CursorMapState,
+} from "./cursor-limitation-mappers.js";
 import { outcomeFromBody } from "./outcome.js";
 import type {
   AgentRunner,
@@ -48,11 +55,18 @@ const CURSOR = "https://api.cursor.com/v1/agents";
 const cursorChannels: Record<Channel, ChannelCapability> = {
   tool_calls: {
     available: true,
-    flagged: ["retention_expired", "subagent_log_not_read"],
-    silent: ["failure_may_look_like_success"],
+    flagged: [
+      "retention_expired",
+      "subagent_log_not_read",
+      "subagent_nested_only",
+    ],
+    silent: ["failure_may_look_like_success", "subagent_nested_only"],
   },
-  tool_arguments: { available: true, flagged: ["omitted_by_provider"] },
-  tool_output: { available: true, flagged: ["omitted_by_provider"] },
+  tool_arguments: {
+    available: true,
+    flagged: ["omitted_by_provider", "cut"],
+  },
+  tool_output: { available: true, flagged: ["omitted_by_provider", "cut"] },
   messages: { available: true },
   permissions: { available: false },
   usage: { available: true },
@@ -67,17 +81,29 @@ const CURSOR_STATE: Record<string, TurnStatus["state"]> = {
 const mcpHeaders = (h: unknown) =>
   Object.fromEntries(arr(h).map((x) => [str(x.name), str(x.value)]));
 
+async function cursorSubagentStreamReadable(
+  net: Net,
+  headers: () => Promise<Record<string, string>>,
+  agentId: string,
+): Promise<boolean> {
+  const r = await net.request("GET", `${CURSOR}/${agentId}`, {
+    headers: await headers(),
+  });
+  return r.status === 200 && Boolean(str(r.body.latestRunId));
+}
+
 function cursorReader(
   net: Net,
   headers: () => Promise<Record<string, string>>,
 ): LogReader {
+  let mapState = newCursorMapState();
   const run = (ids: ProviderIds) => {
     if (!ids.agentId || !ids.runId)
       throw new Error("Cursor has not told us the run id yet");
     return `${CURSOR}/${ids.agentId}/runs/${ids.runId}`;
   };
   return {
-    version: 1,
+    version: 3,
     async status({ ids }) {
       const r = await httpGet(net, run(ids), await headers()),
         s = str(r.status);
@@ -92,6 +118,7 @@ function cursorReader(
       };
     },
     async *follow(turn, { cursor, signal }): AsyncIterable<RawBatch> {
+      mapState = newCursorMapState();
       const url = `${run(turn.ids)}/stream`,
         auth = await headers();
       let r = await net.sse(url, {
@@ -132,9 +159,45 @@ function cursorReader(
       for await (const e of r.events) {
         if (e.event === "heartbeat") continue;
         if (e.event === "done") {
+          for (const subId of mapState.awaitNested) {
+            if (!mapState.nestedToolsSeen.has(subId)) {
+              yield {
+                entries: [
+                  {
+                    idSpace: "cursor.stream",
+                    id: `${turn.ids.runId}/-/gap/subagent/${subId}`,
+                    kind: "cursor.subagent.pending",
+                    payload: Object.fromEntries(
+                      [
+                        ["subId", subId],
+                        [
+                          "taskCallId",
+                          [...mapState.tasks].find(
+                            ([, v]) => v === subId,
+                          )?.[0] ?? "",
+                        ],
+                      ].filter(([, v]) => v !== ""),
+                    ) as Json,
+                  },
+                ],
+              };
+            }
+          }
           if (!broken)
             yield { entries: [], cursor: current, ended: "end_marker" };
           return;
+        }
+        if (e.event === "tool_call") {
+          const td = obj(e.data);
+          if (td.status === "completed" && /^task$/i.test(str(td.name))) {
+            const taskCall = str(td.callId);
+            const subId = opt(obj(obj(td.result).success).agentId);
+            if (taskCall && subId) {
+              mapState.tasks.set(taskCall, subId);
+              if (!(await cursorSubagentStreamReadable(net, headers, subId)))
+                mapState.childUnreadable.add(subId);
+            }
+          }
         }
         const done =
           e.id !== undefined && e.id !== current ? current : undefined;
@@ -147,20 +210,32 @@ function cursorReader(
           e.id === undefined
             ? `${turn.ids.runId}/-/${e.event}/${JSON.stringify(e.data)}`
             : `${turn.ids.runId}/${e.id}/${sameId++}/${e.event}`;
+        const agent =
+          e.event === "interaction_update" &&
+          str(obj(e.data).type) === "tool-call-delta"
+            ? mapState.tasks.get(str(obj(e.data).callId))
+            : undefined;
         yield {
           entries: [
-            { idSpace: "cursor.stream", id, kind: e.event, payload: e.data },
+            {
+              idSpace: "cursor.stream",
+              id,
+              kind: e.event,
+              payload: e.data,
+              ...(agent && { agent }),
+            },
           ],
           ...(done && !broken && { cursor: done }),
         };
       }
     },
-    map: mapCursor,
+    map: (e) => mapCursor(e, mapState),
   };
 }
 
 export function mapCursor(
   e: RawEntry,
+  state: CursorMapState = newCursorMapState(),
 ): EventDraft[] | { skip: string } | "unknown" {
   const d = obj(e.payload);
   switch (e.kind) {
@@ -172,6 +247,22 @@ export function mapCursor(
       return [
         { type: "message", data: { role: "reasoning", text: str(d.text) } },
       ];
+    case "cursor.subagent.pending": {
+      const subId = str(d.subId);
+      if (!subId) return "unknown";
+      const taskCall = str(d.taskCallId);
+      return [
+        {
+          type: "log.gap",
+          data: {
+            reason: "subagent_log_not_read",
+            affects: LOST.tools,
+            ...(taskCall && { callId: taskCall }),
+            detail: subId,
+          },
+        },
+      ];
+    }
     case "tool_call": {
       const callId = str(d.callId),
         cut = obj(d.truncated),
@@ -184,9 +275,7 @@ export function mapCursor(
             callId,
             name,
             ...(d.args !== undefined || cut.args
-              ? {
-                  arguments: cursorToolSlot(d.args, cut.args),
-                }
+              ? { arguments: cursorPayloadSlot(d.args, cut, "args") }
               : {}),
           },
         },
@@ -201,19 +290,24 @@ export function mapCursor(
           callId,
           ...seen,
           ...(d.status === "error" && { status: "failed" }),
-          result: cursorToolSlot(d.result, cut.result),
+          result: cursorPayloadSlot(d.result, cut, "result"),
         },
       });
-      if (name && /^task$/i.test(name))
-        out.push({
-          type: "log.gap",
-          data: {
-            reason: "subagent_log_not_read",
-            affects: LOST.tools,
-            callId,
-            detail: opt(obj(obj(d.result).success).agentId),
-          },
-        });
+      if (name && /^task$/i.test(name)) {
+        const subId = opt(obj(obj(d.result).success).agentId);
+        if (subId && state.childUnreadable.has(subId))
+          state.awaitNested.add(subId);
+        else if (subId)
+          out.push({
+            type: "log.gap",
+            data: {
+              reason: "subagent_log_not_read",
+              affects: LOST.tools,
+              callId,
+              detail: subId,
+            },
+          });
+      }
       return out;
     }
     case "interaction_update": {
@@ -227,6 +321,46 @@ export function mapCursor(
             data: { callId: str(d.callId), text: str(d.content) },
           },
         ];
+      if (type === "tool-call-delta") {
+        const subId = e.agent;
+        const upd = obj(d.taskUpdate);
+        const updType = str(upd.type);
+        const nestedCall = str(upd.callId);
+        const tc = obj(upd.toolCall);
+        if (updType === "tool-call-started" && nestedCall && subId) {
+          state.nestedToolsSeen.add(subId);
+          return [
+            {
+              type: "tool.updated",
+              data: {
+                callId: nestedCall,
+                name: cursorNestedName(tc),
+                arguments: { value: (tc.args as Json | undefined) ?? {} },
+              },
+            },
+          ];
+        }
+        if (updType === "tool-call-completed" && nestedCall && subId) {
+          state.nestedToolsSeen.add(subId);
+          const body = cursorNestedResultBody(tc.result);
+          const seen = outcomeFromBody(body);
+          const taskCallId = str(d.callId);
+          const out: EventDraft[] = [
+            {
+              type: "tool.ended",
+              derived: true,
+              data: {
+                callId: nestedCall,
+                ...seen,
+                result: cursorPayloadSlot(body, {}, "result"),
+              },
+            },
+          ];
+          cursorNestedGap(subId, taskCallId || undefined, out);
+          return out;
+        }
+        return { skip: "task progress in the parent stream" };
+      }
       return { skip: "documented as a richer copy of the simple events" };
     }
     case "status":

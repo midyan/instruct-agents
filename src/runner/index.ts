@@ -27,6 +27,7 @@ export {
   type WebhookOptions,
 } from "./cursor-cloud.js";
 export {
+  cursorPayloadSlot,
   cursorToolSlot,
   CURSOR_LIMITATION_MAPPERS_INTEGRATED,
 } from "./cursor-limitation-mappers.js";
