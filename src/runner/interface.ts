@@ -21,11 +21,21 @@ export type RunOptions<TOut> = RunStructuredAgentOptions & {
   onRunEvent?: (event: RunEvent) => void;
   /** Awaited once the provider has accepted the run and its id is saved. */
   onRunStarted?: (run: Run<TOut>) => void | Promise<void>;
-  /** Checked before launch. "no_silent_loss" refuses a runner that can lose data without a sign. */
+  /**
+   * Checked before launch. Default: nothing required.
+   * Set `no_silent_loss` when you need proof the runner will flag hidden losses (e.g. before a paid Cursor run once the live test clears).
+   */
   requireLogs?: Partial<Record<Channel, "available" | "no_silent_loss">>;
   /** "warn" (default) warns when something was lost. "throw" throws unless the logs are `complete`. */
   onIncompleteLogs?: "ignore" | "warn" | "throw";
-  store?: RunStore; // default: files on this machine
+  /**
+   * When true, save the redacted raw journal on disk (default root `~/.instruct-agents/runs`, or `persistRawJournalDir`).
+   * Default false: in-memory store only (fine for one-shot local runs). Use true or an explicit `store` for `launch` / `attach`.
+   */
+  persistRawJournal?: boolean;
+  /** Override journal directory when `persistRawJournal` is true. Ignored when `store` is set. */
+  persistRawJournalDir?: string;
+  store?: RunStore; // default: in-memory unless `persistRawJournal` or a custom store
 };
 
 export interface Runnable<TIn, TOut> {
@@ -42,7 +52,12 @@ export interface Runnable<TIn, TOut> {
     run: { runId: string } | { launchKey: string },
     options: Pick<
       RunOptions<TOut>,
-      "store" | "permissionPolicy" | "onRunEvent" | "onIncompleteLogs"
+      | "store"
+      | "persistRawJournal"
+      | "persistRawJournalDir"
+      | "permissionPolicy"
+      | "onRunEvent"
+      | "onIncompleteLogs"
     > & { runner: AgentRunner },
   ): Promise<Run<TOut>>;
 }

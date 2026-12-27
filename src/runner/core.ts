@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { AgentEvent } from "../runtime/types.js";
+import { defaultFileRunStore } from "./file-store.js";
 import type {
   AgentRunner,
   Channel,
@@ -549,6 +550,22 @@ async function preflight<TOut>(
       ),
     );
   return [...errors, ...((await runner.check?.(r)) ?? [])];
+}
+
+function resolveRunStore<TOut>(
+  o: Pick<
+    RunOptions<TOut>,
+    "store" | "persistRawJournal" | "persistRawJournalDir"
+  >,
+  fallback: RunStore,
+): RunStore {
+  if (o.store !== undefined) {
+    return o.store;
+  }
+  if (o.persistRawJournal) {
+    return defaultFileRunStore(o.persistRawJournalDir);
+  }
+  return fallback;
 }
 
 // ---------- The run ----------
@@ -1309,7 +1326,7 @@ export function runnable<TIn, TOut>(
         o.deadline ?? Infinity,
         d.now() + (limits.length ? Math.min(...limits) : DEFAULT_TIMEOUT_MS),
       ),
-      store = o.store ?? fallbackStore;
+      store = resolveRunStore(o, fallbackStore);
     const ref: RunRef = {
       v: 1,
       runner: runner.id,
@@ -1386,7 +1403,7 @@ export function runnable<TIn, TOut>(
       return { status: b.reply.existing ? "existing" : "launched", run: b.run };
     },
     async attach(key, o) {
-      const store = o.store ?? fallbackStore,
+      const store = resolveRunStore(o, fallbackStore),
         ref = await store.load(key);
       if (!ref) throw new Error("No such run in this store");
       if (ref.runner !== o.runner.id)
