@@ -69,8 +69,10 @@ export {
   AgentSpawnError,
   DuplicateVendorError,
   InvalidAgentDefinitionError,
+  MissingVendorAdapterError,
   OverallRuntimeBudgetExhaustedError,
   StructuredOutputError,
+  TranscriptRunConflictError,
   TurnTimeoutError,
   UnsupportedVendorOptionError,
 } from "./runtime/errors.js";
@@ -91,6 +93,11 @@ export type { JevVendor } from "./runtime/vendors.js";
 export { buildJevResponseSchema } from "./runtime/jev-response-schema.js";
 
 export { defineVendor } from "./vendors/define-vendor.js";
+export {
+  CLAUDE_ADAPTER_PACKAGE,
+  CODEX_ADAPTER_PACKAGE,
+  requiredVendorAdapterPackage,
+} from "./vendors/vendor-adapters.js";
 export type {
   DefineVendorOptions,
   VendorCapabilities,
@@ -178,6 +185,7 @@ export type {
   AgentLogEvent,
   AgentQuietTransportLogEvent,
   AgentStartLogEvent,
+  AgentTranscriptFailureLogEvent,
   ClientInfo,
   InputJevAgentDefinition,
   InputJevStructuredAgent,

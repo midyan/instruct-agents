@@ -24,15 +24,11 @@ export function resolveJevBaseUrl(
   try {
     parsed = new URL(candidate);
   } catch {
-    throw new Error(
-      `JEV_BASE_URL must be a valid https URL (got ${candidate})`,
-    );
+    throw new Error("JEV_BASE_URL must be a valid https URL");
   }
 
   if (parsed.protocol !== "https:") {
-    throw new Error(
-      `JEV_BASE_URL must use https (got ${parsed.protocol}//${parsed.host})`,
-    );
+    throw new Error("JEV_BASE_URL must use https");
   }
 
   if (parsed.username !== "" || parsed.password !== "") {

@@ -123,8 +123,8 @@ Snapshot date: **2026-12-26**. Resolved versions come from the committed lockfil
 | Package                                 | Purpose                                                 | Resolved (lockfile) |
 | --------------------------------------- | ------------------------------------------------------- | ------------------- |
 | `@agentclientprotocol/sdk`              | ACP protocol types/client shared by vendor adapters     | `2.15.0`            |
-| `@agentclientprotocol/claude-agent-acp` | Claude vendor ACP adapter                               | `0.118.1`           |
-| `@agentclientprotocol/codex-acp`        | Codex vendor ACP adapter                                | `2.16.1`            |
+| `@agentclientprotocol/claude-agent-acp` | Claude vendor ACP adapter (optional peer; dev in repo)  | `0.119.2`           |
+| `@agentclientprotocol/codex-acp`        | Codex vendor ACP adapter (optional peer; dev in repo)   | `2.16.1`            |
 | `zod`                                   | Public structured-output schemas and runtime validation | `4.6.7`             |
 
 **ACP / zod overlap:** the library depends on `zod` directly (public API) and also gets it through `@agentclientprotocol/*`. The lockfile dedupes to a single `zod@4.6.7` (≥ 4.6.6, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) and a single `@agentclientprotocol/sdk@2.15.0`, the exact version `claude-agent-acp@0.118.1` pins.

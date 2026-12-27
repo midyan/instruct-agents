@@ -35,6 +35,20 @@ describe("resolveJevBaseUrl", () => {
       resolveJevBaseUrl("https://user:pass@api.typesafe.ai"),
     ).toThrow(/credentials/);
   });
+
+  it("rejects malformed URLs without echoing the supplied value", () => {
+    const malformed = "https://user:secret@bad host:99999";
+    expect(() => resolveJevBaseUrl(malformed)).toThrow(
+      /must be a valid https URL/,
+    );
+    try {
+      resolveJevBaseUrl(malformed);
+    } catch (error) {
+      const text = String(error);
+      expect(text).not.toContain("user");
+      expect(text).not.toContain("secret");
+    }
+  });
 });
 
 describe("readJevApiKey", () => {

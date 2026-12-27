@@ -120,6 +120,27 @@ export class OverallRuntimeBudgetExhaustedError extends Error {
   }
 }
 
+/** Thrown when a vendor's optional npm adapter package is not installed. */
+export class MissingVendorAdapterError extends Error {
+  readonly packageName: string;
+
+  constructor(packageName: string) {
+    super(
+      `Missing optional dependency "${packageName}". Install it to use this vendor.`,
+    );
+    this.name = "MissingVendorAdapterError";
+    this.packageName = packageName;
+  }
+}
+
+/** Thrown when a transcript run directory already exists at the chosen path. */
+export class TranscriptRunConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TranscriptRunConflictError";
+  }
+}
+
 /** Thrown when the local agent adapter process cannot be started. */
 export class AgentSpawnError extends Error {
   readonly cause: NodeJS.ErrnoException | Error;

@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { SessionNotification } from "@agentclientprotocol/sdk";
 
+import { TranscriptRunConflictError } from "./errors.js";
 import type { TranscriptMode, VendorId } from "./types.js";
 
 const TRANSCRIPT_FILE_MODE = 0o600;
@@ -55,8 +57,18 @@ export type AgentTranscriptRecorder = {
   finish: (outcome: "success" | "failure", endedAt: number) => Promise<void>;
 };
 
-function formatRunDirectoryName(timestamp: number): string {
-  return new Date(timestamp).toISOString().replaceAll(":", "-");
+function formatRunDirectoryName(timestamp: number, suffix: string): string {
+  const stamp = new Date(timestamp).toISOString().replaceAll(":", "-");
+  return `${stamp}-${suffix}`;
+}
+
+function isAlreadyExistsError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as NodeJS.ErrnoException).code === "EEXIST"
+  );
 }
 
 /** Sanitizes an agent name for transcript filenames. */
@@ -98,6 +110,7 @@ async function writeRunMetadata(run: TranscriptRun): Promise<void> {
     `${JSON.stringify(metadata, null, 2)}\n`,
     {
       mode: TRANSCRIPT_FILE_MODE,
+      flag: "w",
     },
   );
 }
@@ -108,9 +121,22 @@ export async function createTranscriptRun(
 ): Promise<TranscriptRun> {
   const startedAtMs = options.startedAt ?? Date.now();
   const startedAt = new Date(startedAtMs).toISOString();
-  const runDir = join(options.rootDir, formatRunDirectoryName(startedAtMs));
+  const suffix = randomBytes(4).toString("hex");
+  const runDir = join(
+    options.rootDir,
+    formatRunDirectoryName(startedAtMs, suffix),
+  );
 
-  await mkdir(runDir, { recursive: true, mode: 0o700 });
+  try {
+    await mkdir(runDir, { mode: 0o700 });
+  } catch (error) {
+    if (isAlreadyExistsError(error)) {
+      throw new TranscriptRunConflictError(
+        `Transcript run directory already exists at ${runDir}`,
+      );
+    }
+    throw error;
+  }
 
   const run: TranscriptRun = {
     rootDir: options.rootDir,
@@ -147,7 +173,10 @@ export async function openTranscriptAgent(
   };
 
   run.agentTimings.push(summary);
-  await writeFile(filePath, "", { mode: TRANSCRIPT_FILE_MODE });
+  await writeFile(filePath, "", {
+    mode: TRANSCRIPT_FILE_MODE,
+    flag: "wx",
+  });
   await appendTranscriptEvent(filePath, {
     type: "start",
     at: startedAt,

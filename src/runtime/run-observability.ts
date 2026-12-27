@@ -67,6 +67,11 @@ export async function createAgentRunObservability(
       return;
     }
     transcriptWarningEmitted = true;
+    const message = formatErrorMessage(error);
+    if (onLog !== undefined) {
+      emitAgentLog({ type: "transcript_failure", error: message }, onLog);
+      return;
+    }
     warnReportingFailure("Agent transcript is incomplete", error);
   };
 
@@ -143,9 +148,12 @@ export async function createAgentRunObservability(
     },
     async notifySuccess(result) {
       const endedAt = Date.now();
-      // A failed write still fails the run, so it has to happen before success is reported.
-      await transcript?.recordResult(result);
-      await transcript?.finish("success", endedAt);
+      try {
+        await transcript?.recordResult(result);
+        await transcript?.finish("success", endedAt);
+      } catch (error) {
+        warnTranscriptFailure(error);
+      }
       outcomeReported = true;
       emitAgentLog(emitEnd("success", endedAt), onLog);
     },

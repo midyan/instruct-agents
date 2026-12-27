@@ -68,11 +68,17 @@ export type AgentQuietTransportLogEvent = {
   lastStdoutAt: number | null;
 };
 
+export type AgentTranscriptFailureLogEvent = {
+  type: "transcript_failure";
+  error: string;
+};
+
 export type AgentLogEvent =
   | AgentStartLogEvent
   | AgentEndLogEvent
   | AgentHeartbeatLogEvent
-  | AgentQuietTransportLogEvent;
+  | AgentQuietTransportLogEvent
+  | AgentTranscriptFailureLogEvent;
 
 /** Placeholder until ACP fixtures land in Phase 4. */
 export type ProcessOverride = {

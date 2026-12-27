@@ -4,7 +4,7 @@ Define agents that call a coding vendor (Cursor, Claude, or Codex), run a task i
 
 **Requirements:** Node.js 22+, the vendor CLI you use available on `PATH`, and a checkout of the repo you pass as `cwd`.
 
-**Current version:** 0.2.0 — adds a public `defineVendor` API so consumers can register custom vendors alongside the shipped Cursor, Claude, and Codex catalogs.
+**Current version:** 0.3.1 — Claude and Codex vendor adapters are optional peer dependencies (install only the agent you use); see **Install** below.
 
 **Supply chain:** dependency policy, inventory, CI audit gates, and weekly Dependabot (dev group vs isolated runtime PRs) are documented in [`docs/dependency-security.md`](docs/dependency-security.md). Maintainers: `npm run security:audit`.
 
@@ -13,6 +13,15 @@ Define agents that call a coding vendor (Cursor, Claude, or Codex), run a task i
 ```bash
 npm install @yannunes/instruct-agents
 ```
+
+**Cursor** and **Jev** need only the base package. **Claude** and **Codex** require an extra adapter package (not installed by default):
+
+```bash
+npm install @agentclientprotocol/claude-agent-acp   # Claude
+npm install @agentclientprotocol/codex-acp         # Codex
+```
+
+If the adapter for your vendor is missing, `resolveVendorProcess` throws `MissingVendorAdapterError` naming the package before any agent process starts.
 
 ## Usage
 
