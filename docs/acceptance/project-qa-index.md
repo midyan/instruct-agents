@@ -2,7 +2,7 @@
 
 Master list of acceptance packs for the **Instruct Agents** remote-runner epic. Schema: [_schema.md](./_schema.md).
 
-**Index last updated:** 2026-12-27 13:23 (America/Bahia)
+**Index last updated:** 2026-12-27 15:00 (America/Bahia)
 
 | Task            | Title                                 | Acceptance doc                                                             | PR                                                                           | Criteria met                         | QA pass | QA fail | QA planned | Doc updated (Bahia) |
 | --------------- | ------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ | ------- | ------- | ---------- | ------------------- |
@@ -48,6 +48,15 @@ Merged implementation PRs from the H11 security swarm. Schema: [_schema.md](./_s
 
 **Roll-up (security PR packs #68–#84 above):** 102 pass · 3 fail · 11 skip.
 
+## H11-215 release & untrusted cwd (gap closure)
+
+| PR  | Title (short)                         | Acceptance doc                  | Merge @   | Criteria met                | QA pass | QA fail | QA skip | Doc updated (Bahia) |
+| --- | ------------------------------------- | ------------------------------- | --------- | --------------------------- | ------- | ------- | ------- | ------------------- |
+| 62  | Untrusted cwd config (Codex / Claude) | [PR-62.md](./PR-62.md)          | `e15e65b` | all AC pass (1 manual skip) | 11      | 0       | 2       | 2026-12-27 15:00    |
+| 66  | Release 0.3.0 → `main`                | [PR-66.md](./PR-66.md) (rollup) | `79bb5f4` | all AC pass (publish skip)  | 11      | 0       | 1       | 2026-12-27 15:00    |
+
+**Roll-up (#62 + #66 above):** 22 pass · 0 fail · 3 skip.
+
 ## Quick links
 
 - Main research deliverable: `docs/remote-agent-runners.md` (Project store; not vendored in this repo). Live §7 verdict: [IA-3-section7-verdict.md](./IA-3-section7-verdict.md).
@@ -59,4 +68,5 @@ Merged implementation PRs from the H11 security swarm. Schema: [_schema.md](./_s
 - **IA-8** QA pass count = seven per-ticket/PR ledger files present; this index is the IA-8 deliverable.
 - **IA-10** closes H11-345–347 mapper gaps from IA-3 live FAIL rows; code in #83, acceptance pack in [#91](https://github.com/midyan/instruct-agents/pull/91).
 - **Security PR packs** (#68, #70, #73–#75, #77–#79, #82, #84): batch added 2026-12-27; #74 also cross-links [H11-230-231-272-process-cleanup.md](./H11-230-231-272-process-cleanup.md).
+- **PR-62 / PR-66** (GAP-PR62, GAP-PR66): added 2026-12-27 Phase 2; #66 rollup delegates feature AC to child packs (#62, IA-2, PR-63).
 - Human **Yan sign-off** remains pending on every pack until accepted in each doc.
