@@ -10,6 +10,7 @@ import type {
   StructuredOutputTurn,
   SubmitStructuredOutputPrompt,
 } from "./enforce.js";
+import { AgentConnectionError } from "./errors.js";
 import {
   spawnAgentProcess,
   type AgentProcess,
@@ -134,6 +135,14 @@ async function runStructuredPromptLoop<T>(
   });
 }
 
+function toConnectionError(reason: unknown): AgentConnectionError {
+  const connectionError = new AgentConnectionError(
+    reason instanceof Error ? reason.message : String(reason),
+  );
+  connectionError.cause = reason;
+  return connectionError;
+}
+
 /** Runs ACP initialization and session work on an already-spawned adapter process. */
 export async function runAcpSession<T>(
   agentProcess: AgentProcess,
@@ -150,7 +159,12 @@ export async function runAcpSession<T>(
   });
   const stream = createAcpStream(agentProcess);
 
-  return clientApp.connectWith(stream, async (ctx) => {
+  let connectionSignal: AbortSignal | undefined;
+  clientApp.onConnect((connection) => {
+    connectionSignal = connection.signal;
+  });
+
+  const session = clientApp.connectWith(stream, async (ctx) => {
     const initResult = await ctx.request(acp.methods.agent.initialize, {
       protocolVersion: acp.PROTOCOL_VERSION,
       clientCapabilities: {},
@@ -163,6 +177,17 @@ export async function runAcpSession<T>(
     await authenticateCursorLogin(ctx, initResult);
     return runStructuredPromptLoop(ctx, options, run);
   });
+
+  try {
+    return await session;
+  } catch (error) {
+    // The SDK rejects with the close reason itself, so identity tells a lost
+    // connection apart from an error thrown by the run or a callback.
+    if (connectionSignal?.aborted && connectionSignal.reason === error) {
+      throw toConnectionError(error);
+    }
+    throw error;
+  }
 }
 
 function toSpawnOptions(
