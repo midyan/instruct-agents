@@ -49,6 +49,7 @@ export type AgentTranscriptRecorder = {
   filePath: string;
   recordPrompt: (prompt: string, attemptIndex: number) => Promise<void>;
   recordSessionUpdate: (notification: SessionNotification) => Promise<void>;
+  recordUsage: (usage: unknown, attemptIndex: number) => Promise<void>;
   recordResult: (result: unknown) => Promise<void>;
   recordError: (error: unknown) => Promise<void>;
   finish: (outcome: "success" | "failure", endedAt: number) => Promise<void>;
@@ -177,6 +178,17 @@ export async function openTranscriptAgent(
       await appendTranscriptEvent(filePath, {
         type: "session_update",
         update: notification.update,
+      });
+    },
+    async recordUsage(usage: unknown, attemptIndex: number) {
+      if (lifecycleOnly) {
+        return;
+      }
+
+      await appendTranscriptEvent(filePath, {
+        type: "usage",
+        attemptIndex,
+        usage,
       });
     },
     async recordResult(result: unknown) {

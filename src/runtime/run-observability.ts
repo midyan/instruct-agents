@@ -134,7 +134,13 @@ export async function createAgentRunObservability(
     wrapSubmitPrompt(submitPrompt) {
       return async (prompt, attemptIndex) => {
         await transcript?.recordPrompt(prompt, attemptIndex);
-        return submitPrompt(prompt, attemptIndex);
+        const turn = await submitPrompt(prompt, attemptIndex);
+        if (turn.usage !== undefined && turn.usage !== null) {
+          await transcript
+            ?.recordUsage(turn.usage, attemptIndex)
+            .catch(warnTranscriptFailure);
+        }
+        return turn;
       };
     },
     attachToProcess(stdout) {

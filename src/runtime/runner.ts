@@ -6,7 +6,10 @@ import {
   createStructuredAgentClientApp,
   type StructuredAgentClientOptions,
 } from "./client.js";
-import type { SubmitStructuredOutputPrompt } from "./enforce.js";
+import type {
+  StructuredOutputTurn,
+  SubmitStructuredOutputPrompt,
+} from "./enforce.js";
 import {
   spawnAgentProcess,
   type AgentProcess,
@@ -61,10 +64,15 @@ async function authenticateCursorLogin(
   });
 }
 
+/** ACP still marks `usage` as unstable, so the SDK's response type leaves it out. */
+function readUsage(response: acp.PromptResponse): unknown {
+  return (response as { usage?: unknown }).usage;
+}
+
 async function submitStructuredPrompt(
   session: acp.ActiveSession,
   prompt: string,
-): Promise<{ rawText: string; stopReason?: string }> {
+): Promise<StructuredOutputTurn> {
   const textPromise = session.readText();
   try {
     const response = await session.prompt(prompt);
@@ -72,6 +80,7 @@ async function submitStructuredPrompt(
     return {
       rawText,
       stopReason: response.stopReason,
+      usage: readUsage(response),
     };
   } catch (error) {
     await textPromise.catch(() => undefined);
