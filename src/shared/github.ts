@@ -1,4 +1,8 @@
-import { runCommand, type CommandDeps } from "./command.js";
+import {
+  DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+  runCommand,
+  type CommandDeps,
+} from "./command.js";
 
 export type PullRequestIdentity = {
   number: number;
@@ -64,6 +68,7 @@ export async function viewPullRequest(
         "number,title,headRefName,headRefOid,baseRefName,baseRefOid,url",
       ]),
       cwd: options.cwd,
+      timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
     },
     deps,
   );
@@ -82,6 +87,7 @@ export async function getPullRequestDiff(
       command: "gh",
       args: buildGhArgs(options, ["diff"]),
       cwd: options.cwd,
+      timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
     },
     deps,
   );

@@ -8,7 +8,11 @@ import {
   type SpawnCommandChild,
   type SpawnCommandFn,
 } from "../../src/shared/command.js";
-import { CommandError, CommandTimeoutError } from "../../src/shared/errors.js";
+import {
+  CommandError,
+  CommandOutputLimitError,
+  CommandTimeoutError,
+} from "../../src/shared/errors.js";
 
 function createMockChild(
   exitCode: number | null,
@@ -202,6 +206,29 @@ describe("runCommand", () => {
     (child.stdout as PassThrough).destroy(readError);
 
     await expect(runPromise).rejects.toBe(readError);
+  });
+
+  it("rejects when combined output exceeds maxOutputBytes", async () => {
+    const stdoutStream = new PassThrough();
+    const stderrStream = new PassThrough();
+    const stdinStream = new PassThrough();
+    const spawn: SpawnCommandFn = () => ({
+      stdout: stdoutStream,
+      stderr: stderrStream,
+      stdin: stdinStream,
+      kill: vi.fn(() => true),
+      once: () => undefined,
+    });
+
+    const runPromise = runCommand(
+      { command: "yes", maxOutputBytes: 16 },
+      { spawn },
+    );
+    stdoutStream.write("x".repeat(20));
+    stdoutStream.end();
+    stderrStream.end();
+
+    await expect(runPromise).rejects.toBeInstanceOf(CommandOutputLimitError);
   });
 
   it("reports the timeout when the kill is refused", async () => {

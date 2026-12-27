@@ -2,7 +2,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { PassThrough } from "node:stream";
+
+import { describe, expect, it, vi } from "vitest";
 
 import { initGitRepo, writeTrackedFile } from "../helpers/git-repo.js";
 import { GitSnapshotMismatchError } from "../../src/shared/errors.js";
@@ -79,6 +81,27 @@ describe("git helpers", () => {
     expect(() => assertGitSnapshotUnchanged(before, after)).toThrow(
       GitSnapshotMismatchError,
     );
+  });
+
+  it("stops a hung git command after the default timeout", async () => {
+    vi.useFakeTimers();
+    const child = {
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      stdin: new PassThrough(),
+      kill: vi.fn(() => true),
+      once: () => undefined,
+    };
+
+    const promise = getHeadSha("/tmp", {
+      spawn: () => child,
+    });
+    const rejection = expect(promise).rejects.toMatchObject({
+      name: "CommandTimeoutError",
+    });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await rejection;
+    vi.useRealTimers();
   });
 
   it("assertGitSnapshotUnchanged passes for identical snapshots", async () => {

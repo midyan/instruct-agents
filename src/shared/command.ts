@@ -1,7 +1,11 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { setImmediate } from "node:timers/promises";
 
-import { CommandError, CommandTimeoutError } from "./errors.js";
+import {
+  CommandError,
+  CommandOutputLimitError,
+  CommandTimeoutError,
+} from "./errors.js";
 
 export type RunCommandOptions = {
   command: string;
@@ -11,7 +15,14 @@ export type RunCommandOptions = {
   input?: string;
   timeoutMs?: number;
   allowFailure?: boolean;
+  /** Maximum combined stdout+stderr bytes before the command is killed. */
+  maxOutputBytes?: number;
 };
+
+/** Default timeout for git and gh helper subprocesses. */
+export const DEFAULT_GIT_COMMAND_TIMEOUT_MS = 5 * 60_000;
+
+export const DEFAULT_COMMAND_MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
 export type CommandResult = {
   command: string;
@@ -45,12 +56,41 @@ export type CommandDeps = {
 const defaultSpawn: SpawnCommandFn = (command, args, options) =>
   spawn(command, args, options) as unknown as SpawnCommandChild;
 
-function collectStream(stream: NodeJS.ReadableStream): Promise<string> {
+function createOutputBudget(maxBytes: number | undefined): {
+  record: (size: number, onOverLimit: () => void) => void;
+} {
+  let totalBytes = 0;
+  return {
+    record(size, onOverLimit) {
+      if (maxBytes === undefined) {
+        return;
+      }
+      totalBytes += size;
+      if (totalBytes > maxBytes) {
+        onOverLimit();
+        throw new CommandOutputLimitError(maxBytes);
+      }
+    },
+  };
+}
+
+function collectStream(
+  stream: NodeJS.ReadableStream,
+  budget: ReturnType<typeof createOutputBudget>,
+  onOverLimit: () => void,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
 
     stream.on("data", (chunk: Buffer | string) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      try {
+        budget.record(buffer.length, onOverLimit);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      chunks.push(buffer);
     });
     stream.on("error", reject);
     stream.on("end", () => {
@@ -180,9 +220,15 @@ export async function runCommand(
 
   writeInput(child.stdin, options.input);
 
+  const maxOutputBytes =
+    options.maxOutputBytes ?? DEFAULT_COMMAND_MAX_OUTPUT_BYTES;
+  const outputBudget = createOutputBudget(maxOutputBytes);
+  const killForOutputLimit = (): void => {
+    child.kill("SIGKILL");
+  };
   const output = [
-    collectStream(child.stdout),
-    collectStream(child.stderr),
+    collectStream(child.stdout, outputBudget, killForOutputLimit),
+    collectStream(child.stderr, outputBudget, killForOutputLimit),
   ] as const;
   const closed = Promise.race([waitForClose(child), startFailure]);
   const [exitCode, stdout, stderr] = await Promise.all([

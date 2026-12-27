@@ -1,4 +1,8 @@
-export { runCommand } from "./command.js";
+export {
+  DEFAULT_COMMAND_MAX_OUTPUT_BYTES,
+  DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+  runCommand,
+} from "./command.js";
 export type {
   CommandDeps,
   CommandResult,
@@ -9,6 +13,7 @@ export type {
 
 export {
   CommandError,
+  CommandOutputLimitError,
   CommandTimeoutError,
   GitSnapshotMismatchError,
   WorktreeBranchMismatchError,

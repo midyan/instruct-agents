@@ -80,6 +80,7 @@ export {
 
 export {
   CommandError,
+  CommandOutputLimitError,
   CommandTimeoutError,
   GitSnapshotMismatchError,
   WorktreeBranchMismatchError,

@@ -31,6 +31,16 @@ export class CommandTimeoutError extends Error {
   }
 }
 
+export class CommandOutputLimitError extends Error {
+  readonly maxBytes: number;
+
+  constructor(maxBytes: number) {
+    super(`Command output exceeded ${maxBytes} bytes`);
+    this.name = "CommandOutputLimitError";
+    this.maxBytes = maxBytes;
+  }
+}
+
 export type GitSnapshotMismatchKind = "head" | "dirty_paths";
 
 export class GitSnapshotMismatchError extends Error {
