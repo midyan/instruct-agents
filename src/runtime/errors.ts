@@ -14,10 +14,18 @@ export type StructuredOutputErrorJson = {
   attempts: StructuredOutputAttempt[];
 };
 
+function redactText(text: string): string {
+  return `[redacted: ${text.length} characters]`;
+}
+
 /** Thrown when structured output validation fails after all retry attempts. */
 export class StructuredOutputError extends Error {
   readonly reason: StructuredOutputErrorReason;
-  readonly attempts: StructuredOutputAttempt[];
+  /**
+   * Full prompts and raw output, for callers that need them. They can hold
+   * private data, so the property is not enumerable and loggers skip it.
+   */
+  declare readonly attempts: StructuredOutputAttempt[];
 
   constructor(
     reason: StructuredOutputErrorReason,
@@ -27,15 +35,23 @@ export class StructuredOutputError extends Error {
     super(message);
     this.name = "StructuredOutputError";
     this.reason = reason;
-    this.attempts = attempts;
+    Object.defineProperty(this, "attempts", {
+      value: attempts,
+      enumerable: false,
+    });
   }
 
+  /** Safe to log: `prompt` and `rawText` are replaced by their length. */
   toJSON(): StructuredOutputErrorJson {
     return {
       name: this.name,
       reason: this.reason,
       message: this.message,
-      attempts: this.attempts,
+      attempts: this.attempts.map((attempt) => ({
+        ...attempt,
+        prompt: redactText(attempt.prompt),
+        rawText: redactText(attempt.rawText),
+      })),
     };
   }
 }
