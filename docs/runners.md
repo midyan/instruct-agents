@@ -4,12 +4,12 @@ Structured agents can run on this machine (default) or on a hosted runner via `r
 
 ## §8 defaults (Yan, Dec 2026)
 
-| Topic | Default | Strict / disk opt-in |
-| --- | --- | --- |
-| Incomplete logs | **`onIncompleteLogs: "warn"`** — run still returns; emitted warning lists losses | **`"throw"`** — `IncompleteLogsError` carries the `RunOutcome` so paid work is not thrown away silently |
-| Log requirements | **`requireLogs` unset** — no preflight check | Set per channel, e.g. `requireLogs: { tool_calls: "no_silent_loss" }` before launch when you need the runner to promise flagged losses (Cursor may still refuse until the paid live test clears silent-failure gaps) |
-| Raw journal on disk | **Off** — in-memory `MemoryStore` | **`persistRawJournal: true`** (optional `persistRawJournalDir`) or pass a custom `FileRunStore` as `store`. Journal lines are written **after redaction** (secrets stripped before save; see design doc §5–6). Required for `launch` / `attach` across processes unless you pass a shared `store` |
-| Local-only MCP / tools on cloud | **`cursorCloud` refuses** at preflight — stdio MCP, `localhost`, and private IPs | Use a public HTTPS MCP URL, or run locally without `runner` |
+| Topic                           | Default                                                                          | Strict / disk opt-in                                                                                                                                                                                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incomplete logs                 | **`onIncompleteLogs: "warn"`** — run still returns; emitted warning lists losses | **`"throw"`** — `IncompleteLogsError` carries the `RunOutcome` so paid work is not thrown away silently                                                                                                                                                                                           |
+| Log requirements                | **`requireLogs` unset** — no preflight check                                     | Set per channel, e.g. `requireLogs: { tool_calls: "no_silent_loss" }` before launch when you need the runner to promise flagged losses (Cursor may still refuse until the paid live test clears silent-failure gaps)                                                                              |
+| Raw journal on disk             | **Off** — in-memory `MemoryStore`                                                | **`persistRawJournal: true`** (optional `persistRawJournalDir`) or pass a custom `FileRunStore` as `store`. Journal lines are written **after redaction** (secrets stripped before save; see design doc §5–6). Required for `launch` / `attach` across processes unless you pass a shared `store` |
+| Local-only MCP / tools on cloud | **`cursorCloud` refuses** at preflight — stdio MCP, `localhost`, and private IPs | Use a public HTTPS MCP URL, or run locally without `runner`                                                                                                                                                                                                                                       |
 
 ## Quick examples
 
