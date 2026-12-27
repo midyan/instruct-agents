@@ -9,6 +9,7 @@ import {
   type JevResponseOptions,
 } from "./jev-response-schema.js";
 import { assertVendorDefinition } from "./resolve-vendor.js";
+import { bindRunnableAgent } from "../runner/bind-runnable.js";
 import { runStructuredAgent } from "./run-structured-agent.js";
 import {
   DEFAULT_TIMEOUT_MS,
@@ -82,6 +83,11 @@ function createInputAgent<TIn, TOut>(
   };
 
   agent.definition = definition as InputStructuredAgentDefinition<TIn, TOut>;
+  bindRunnableAgent(
+    agent,
+    definition as StructuredAgentDefinition<TIn, TOut>,
+    true,
+  );
   return agent;
 }
 
@@ -101,6 +107,11 @@ function createNoInputAgent<TOut>(
   };
 
   agent.definition = definition as NoInputStructuredAgentDefinition<TOut>;
+  bindRunnableAgent<unknown, TOut>(
+    agent,
+    definition as StructuredAgentDefinition<unknown, TOut>,
+    false,
+  );
   return agent;
 }
 

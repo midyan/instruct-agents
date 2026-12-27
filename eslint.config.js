@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/jev-acp-shim.mjs",
       "**/map-decision.mjs",
       "**/shim-security.mjs",
+      "test/runner/file-store-lease-child.mjs",
     ],
   },
   eslint.configs.recommended,
