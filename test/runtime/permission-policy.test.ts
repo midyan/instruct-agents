@@ -39,6 +39,31 @@ describe("resolvePermissionDecisionSync", () => {
       }),
     ).toBe("deny");
   });
+
+  it("denies unlisted kinds when byKind is set", () => {
+    expect(
+      resolvePermissionDecisionSync(
+        {
+          ...permissionParams,
+          toolCall: {
+            ...permissionParams.toolCall,
+            kind: "other",
+          },
+        },
+        {
+          byKind: { execute: "deny", edit: "deny", fetch: "deny" },
+        },
+      ),
+    ).toBe("deny");
+  });
+
+  it("treats a decide callback that returns undefined as deny", () => {
+    expect(
+      resolvePermissionDecisionSync(permissionParams, {
+        decide: () => undefined as unknown as "allow",
+      }),
+    ).toBe("deny");
+  });
 });
 
 describe("resolvePermissionDecisionSync without a tool kind", () => {
@@ -118,4 +143,47 @@ describe("buildPermissionResponseForDecision", () => {
       });
     },
   );
+
+  it("selects allow_always only when permanent grants are opted in", () => {
+    expect(
+      buildPermissionResponseForDecision(
+        {
+          ...permissionParams,
+          options: [
+            { kind: "allow_always", name: "Always", optionId: "always" },
+          ],
+        },
+        "allow",
+        { allowPermanentGrants: true },
+      ),
+    ).toEqual({
+      response: { outcome: { outcome: "selected", optionId: "always" } },
+      outcome: "allowed",
+      optionId: "always",
+    });
+  });
+});
+
+describe("resolvePermissionDecisionSync with every kind denied", () => {
+  const denyAllKinds = {
+    read: "deny",
+    edit: "deny",
+    delete: "deny",
+    move: "deny",
+    execute: "deny",
+    fetch: "deny",
+    other: "deny",
+  } as const;
+
+  it("denies a permission request with no kind", () => {
+    expect(
+      resolvePermissionDecisionSync(
+        {
+          ...permissionParams,
+          toolCall: { toolCallId: "tool-1", title: "Run command" },
+        },
+        { byKind: denyAllKinds },
+      ),
+    ).toBe("deny");
+  });
 });

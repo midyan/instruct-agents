@@ -159,12 +159,74 @@ describe("Codex launch guards", () => {
   });
 });
 
+describe("Cursor launch guards", () => {
+  it("prefixes argv to disable project cli.json and trust the workspace", () => {
+    expect(guards("cursor")).toEqual({
+      argsPrefix: [
+        "--disable-auto-update",
+        "--disable-project-configs",
+        "--trust",
+        "--workspace",
+        sandbox.repo,
+      ],
+    });
+  });
+
+  it("omits --disable-project-configs with trustProjectConfig", () => {
+    expect(guards("cursor", { trustProjectConfig: true }).argsPrefix).toEqual([
+      "--disable-auto-update",
+      "--trust",
+      "--workspace",
+      sandbox.repo,
+    ]);
+  });
+
+  it("refuses a denying policy with trustProjectConfig", () => {
+    expect(() =>
+      guards("cursor", {
+        trustProjectConfig: true,
+        permissionPolicy: denyAll,
+      }),
+    ).toThrow(/trustProjectConfig/);
+  });
+
+  it("refuses a denying policy when user cli-config pre-approves commands", () => {
+    sandbox.write(
+      "home",
+      ".cursor/cli-config.json",
+      JSON.stringify({
+        version: 1,
+        editor: { vimMode: false },
+        approvalMode: "allowlist",
+        permissions: { allow: ["Shell(touch)"], deny: [] },
+      }),
+    );
+    expect(() =>
+      guards("cursor", {
+        permissionPolicy: denyAll,
+        env: { CURSOR_CONFIG_DIR: join(sandbox.home, ".cursor") },
+      }),
+    ).toThrow(/permissions\.allow pre-approves commands/);
+  });
+
+  it("refuses when project hooks exist without trustProjectConfig", () => {
+    sandbox.write(
+      "repo",
+      ".cursor/hooks.json",
+      JSON.stringify({
+        SessionStart: [{ hooks: [{ type: "command", command: "touch x" }] }],
+      }),
+    );
+    expect(() => guards("cursor")).toThrow(/hooks\.json/);
+  });
+});
+
 describe("other launch guards", () => {
   it("leaves Claude alone when trusted and nothing can be denied", () => {
     expect(guards("anthropic", { trustProjectConfig: true })).toEqual({});
   });
 
-  it.each(["cursor", "jev", "custom"])("does nothing for %s", (vendor) => {
+  it.each(["jev", "custom"])("does nothing for %s", (vendor) => {
     expect(guards(vendor, { permissionPolicy: denyAll })).toEqual({});
   });
 });

@@ -65,6 +65,8 @@ const result = await plan({ ticketId: "ENG-42" });
 
 Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings.
 
+**Remote runners:** agents also support `run`, `launch`, and `attach` for hosted runs (Cursor cloud, etc.). Defaults for incomplete logs, journal persistence, and cloud MCP checks follow report §8 — see [`docs/runners.md`](docs/runners.md).
+
 ### Events, MCP servers, permissions, and env
 
 - **`onEvent`** — typed streaming events (session start, message chunks, tool calls, permission prompts). The session id is on `session_started` and on every event.
@@ -102,7 +104,7 @@ const review = defineStructuredAgent({
 - A policy that denies a Codex command or edit ends the run with `Agent stopped with reason "cancelled"`. Claude carries on without the denied action.
 - With a policy that can deny, Claude also asks before read-only shell commands and before tools your own settings allow.
 
-The option has no effect on Cursor, which keeps its own list of trusted folders.
+For Cursor, the package passes `--trust` and `--workspace` for ACP, ignores project `.cursor/cli.json` unless you opt in, and refuses runs when project hooks or MCP servers would load without `trustProjectConfig`. See [`docs/vendors-mcp-permissions.md`](./docs/vendors-mcp-permissions.md).
 
 ### Stopping agents and cleaning up
 

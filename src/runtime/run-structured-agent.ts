@@ -103,14 +103,17 @@ export async function runStructuredAgent<TIn, TOut>(
       callEnv: options?.env,
       inheritEnv: options?.inheritEnv,
     });
-    const guards = resolveLaunchGuards({
-      definition,
-      permissionPolicy: options?.permissionPolicy,
-      env: env ?? {},
-    });
+    const guards =
+      options?.process === undefined
+        ? resolveLaunchGuards({
+            definition,
+            permissionPolicy: options?.permissionPolicy,
+            env: env ?? {},
+          })
+        : {};
     const agentProcess = spawnAgentProcess({
       command: vendorProcess.command,
-      args: vendorProcess.args,
+      args: [...(guards.argsPrefix ?? []), ...vendorProcess.args],
       cwd: sessionOptions.cwd,
       env: guards.env ? { ...env, ...guards.env } : env,
       captureStderr: sessionOptions.onStderr !== undefined,

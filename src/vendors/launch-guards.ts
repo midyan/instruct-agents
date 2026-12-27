@@ -5,9 +5,16 @@ import {
   untrustedCodexConfig,
 } from "./codex-guards.js";
 import { CODEX_CONFIG_ENV } from "./codex.js";
+import {
+  assertCursorPolicyEnforceable,
+  assertUntrustedProjectCursorAutomation,
+  cursorLaunchArgs,
+} from "./cursor-guards.js";
 
 /** Adapter settings that apply `trustProjectConfig` and `permissionPolicy`. */
 export type LaunchGuards = {
+  /** Inserts before the vendor's own argv tail (`--model`, `acp`, …). */
+  argsPrefix?: string[];
   /** Replaces matching keys in the final adapter environment. */
   env?: Record<string, string>;
   /** `_meta` sent with `session/new`. */
@@ -64,6 +71,19 @@ function codexGuards(input: LaunchGuardInput): LaunchGuards {
       };
 }
 
+function cursorGuards(input: LaunchGuardInput): LaunchGuards {
+  const trusted = input.definition.trustProjectConfig === true;
+
+  assertUntrustedProjectCursorAutomation(input.definition.cwd, trusted);
+  if (canDeny(input.permissionPolicy)) {
+    assertCursorPolicyEnforceable(trusted, input.env);
+  }
+
+  return {
+    argsPrefix: cursorLaunchArgs(input.definition.cwd, trusted),
+  };
+}
+
 function claudeGuards(input: LaunchGuardInput): LaunchGuards {
   const trusted = input.definition.trustProjectConfig === true;
   const enforcePolicy = canDeny(input.permissionPolicy);
@@ -96,6 +116,8 @@ export function resolveLaunchGuards(input: LaunchGuardInput): LaunchGuards {
       return codexGuards(input);
     case "anthropic":
       return claudeGuards(input);
+    case "cursor":
+      return cursorGuards(input);
     default:
       return {};
   }
