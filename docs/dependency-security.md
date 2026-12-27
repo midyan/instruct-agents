@@ -54,7 +54,7 @@ Without alerts + security updates enabled at the org level, this repo still gets
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Schedule**     | Weekly, Monday **09:00** `America/Sao_Paulo`                                                                                                                                                             |
 | **Ecosystem**    | `npm` at repo root (`directory: "/"`)                                                                                                                                                                    |
-| **Dev group**    | One PR (`dev-dependencies`) for **patch + minor** bumps to eslint, `@eslint/*`, typescript-eslint, prettier, vitest, typescript, `@types/*`, nanoid                                                      |
+| **Dev group**    | One PR (`dev-dependencies`) for **patch + minor** bumps to eslint, `@eslint/*`, typescript-eslint, prettier, vitest, typescript, `@types/*`                                                              |
 | **Runtime**      | `zod` and `@agentclientprotocol/*` are **not** in the dev group — Dependabot opens **one PR per package**                                                                                                |
 | **Majors (dev)** | Ungrouped (separate PRs) so toolchain breaks get focused review                                                                                                                                          |
 | **TypeScript 7** | **Ignored** in `dependabot.yml` (`7.*`) until `typescript-eslint` supports TS 7 — track re-upgrade in [issue #30](https://github.com/midyan/instruct-agents/issues/30) (after closing Dependabot PR #22) |
@@ -116,32 +116,34 @@ Hardening tied to these secrets: SHA-pinned actions, `npm ci --ignore-scripts`, 
 
 ## Baseline inventory (direct dependencies)
 
-Snapshot date: **2026-11-19** (post H11-128). Resolved versions come from the committed lockfile.
+Snapshot date: **2026-12-26**. Resolved versions come from the committed lockfile.
 
 ### `dependencies` (runtime)
 
 | Package                                 | Purpose                                                 | Resolved (lockfile) |
 | --------------------------------------- | ------------------------------------------------------- | ------------------- |
-| `@agentclientprotocol/sdk`              | ACP protocol types/client shared by vendor adapters     | `1.9.0`             |
-| `@agentclientprotocol/claude-agent-acp` | Claude vendor ACP adapter                               | `0.93.0`            |
-| `@agentclientprotocol/codex-acp`        | Codex vendor ACP adapter                                | `1.13.1`            |
+| `@agentclientprotocol/sdk`              | ACP protocol types/client shared by vendor adapters     | `2.15.0`            |
+| `@agentclientprotocol/claude-agent-acp` | Claude vendor ACP adapter                               | `0.118.1`           |
+| `@agentclientprotocol/codex-acp`        | Codex vendor ACP adapter                                | `2.16.1`            |
 | `zod`                                   | Public structured-output schemas and runtime validation | `4.6.7`             |
 
-**ACP / zod overlap:** the library depends on `zod` directly (public API) and also pulls `zod` through `@agentclientprotocol/*`. After H11-128, `npm ls zod` dedupes to a single **`zod@4.6.7`** (≥ 4.6.6, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)). `claude-agent-acp@0.93.0` still uses ACP SDK **1.x** (`1.9.0`, deduped with the direct SDK dep) — we deliberately did **not** jump to `claude-agent-acp@0.94+` / SDK 2.x in this remediation.
+**ACP / zod overlap:** the library depends on `zod` directly (public API) and also gets it through `@agentclientprotocol/*`. The lockfile dedupes to a single `zod@4.6.7` (≥ 4.6.6, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) and a single `@agentclientprotocol/sdk@2.15.0`, the exact version `claude-agent-acp@0.118.1` pins.
+
+**Consumer tree:** `.npmrc` sets `legacy-peer-deps=true`, so this lockfile and the CI audits omit the peer dependencies of `@anthropic-ai/claude-agent-sdk` (`@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`) that npm installs for consumers by default. To audit what consumers get, install the packed tarball in an empty project and run `npm audit` there.
 
 ### `devDependencies` (CI / contributors)
 
-| Package                                     | Purpose                        |
-| ------------------------------------------- | ------------------------------ |
-| `typescript`                                | Typecheck and `dist/` emit     |
-| `@types/node`                               | Node.js typings                |
-| `eslint`, `@eslint/js`, `typescript-eslint` | Lint                           |
-| `prettier`                                  | Format check / write           |
-| `vitest`                                    | Unit tests                     |
-| `nanoid`                                    | Test helpers / ids in fixtures |
+| Package                                     | Purpose                    |
+| ------------------------------------------- | -------------------------- |
+| `typescript`                                | Typecheck and `dist/` emit |
+| `@types/node`                               | Node.js typings            |
+| `eslint`, `@eslint/js`, `typescript-eslint` | Lint                       |
+| `prettier`                                  | Format check / write       |
+| `vitest`                                    | Unit tests                 |
+| `vite`                                      | Required peer of `vitest`  |
 
 ## Related artifacts
 
-- Audit snapshots: [`docs/security/audit-snapshot-2026-11-19.md`](./security/audit-snapshot-2026-11-19.md) (current), [`docs/security/audit-snapshot-2026-11-18.md`](./security/audit-snapshot-2026-11-18.md) (H11-124 baseline)
+- Audit snapshots: [`docs/security/audit-snapshot-2026-12-26.md`](./security/audit-snapshot-2026-12-26.md) (current), [`docs/security/audit-snapshot-2026-11-19.md`](./security/audit-snapshot-2026-11-19.md), [`docs/security/audit-snapshot-2026-11-18.md`](./security/audit-snapshot-2026-11-18.md) (H11-124 baseline)
 - Allowlist: [`audit-ci.jsonc`](../audit-ci.jsonc), [`osv-scanner.toml`](../osv-scanner.toml)
 - Dependabot: [`.github/dependabot.yml`](../.github/dependabot.yml)

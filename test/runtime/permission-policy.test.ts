@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { buildPermissionResponse } from "../../src/runtime/client.js";
-import { resolvePermissionDecisionSync } from "../../src/runtime/permission-policy.js";
+import {
+  buildPermissionResponseForDecision,
+  resolvePermissionDecisionSync,
+} from "../../src/runtime/permission-policy.js";
 
 const permissionParams = {
   sessionId: "session-1",
@@ -38,6 +41,40 @@ describe("resolvePermissionDecisionSync", () => {
   });
 });
 
+describe("resolvePermissionDecisionSync without a tool kind", () => {
+  const withoutKind = {
+    ...permissionParams,
+    toolCall: { toolCallId: "tool-1", title: "Run command" },
+  };
+
+  it.each([undefined, null])("obeys a deny rule when kind is %s", (kind) => {
+    expect(
+      resolvePermissionDecisionSync(
+        { ...withoutKind, toolCall: { ...withoutKind.toolCall, kind } },
+        { byKind: { read: "allow", execute: "deny" } },
+      ),
+    ).toBe("deny");
+  });
+
+  it("allows when no kind is denied", () => {
+    expect(resolvePermissionDecisionSync(withoutKind)).toBe("allow");
+    expect(
+      resolvePermissionDecisionSync(withoutKind, {
+        byKind: { execute: "allow" },
+      }),
+    ).toBe("allow");
+  });
+
+  it("leaves the decision to decide when it is set", () => {
+    expect(
+      resolvePermissionDecisionSync(withoutKind, {
+        byKind: { execute: "deny" },
+        decide: () => "allow",
+      }),
+    ).toBe("allow");
+  });
+});
+
 describe("buildPermissionResponse with policy", () => {
   it("selects reject when the policy denies the kind", () => {
     expect(
@@ -51,4 +88,34 @@ describe("buildPermissionResponse with policy", () => {
       },
     });
   });
+});
+
+describe("buildPermissionResponseForDecision", () => {
+  it("reports allowed only with the allow-once option", () => {
+    expect(
+      buildPermissionResponseForDecision(permissionParams, "allow"),
+    ).toEqual({
+      response: { outcome: { outcome: "selected", optionId: "allow-once" } },
+      outcome: "allowed",
+      optionId: "allow-once",
+    });
+  });
+
+  it.each(["allow_always", "reject_once", "reject_always"] as const)(
+    "cancels instead of answering an approval with %s",
+    (kind) => {
+      expect(
+        buildPermissionResponseForDecision(
+          {
+            ...permissionParams,
+            options: [{ kind, name: "Option", optionId: "only" }],
+          },
+          "allow",
+        ),
+      ).toEqual({
+        response: { outcome: { outcome: "cancelled" } },
+        outcome: "cancelled",
+      });
+    },
+  );
 });

@@ -89,6 +89,24 @@ export function createHeartbeatScheduler(
   const clearIntervalFn = options.clearIntervalFn ?? clearInterval;
   let timer: ReturnType<typeof setInterval> | undefined;
   let quietTransportReported = false;
+  let logFailureReported = false;
+
+  // Runs from a timer, where a throwing `onLog` has no caller to catch it and
+  // would crash the host.
+  const emitFromTimer = (event: AgentLogEvent): void => {
+    try {
+      emitAgentLog(event, options.onLog);
+    } catch (error) {
+      if (logFailureReported) {
+        return;
+      }
+      logFailureReported = true;
+      const message = error instanceof Error ? error.message : String(error);
+      process.emitWarning(`onLog failed on ${event.type}: ${message}`, {
+        type: "AgentReportingWarning",
+      });
+    }
+  };
 
   const tick = () => {
     const currentTime = now();
@@ -102,7 +120,7 @@ export function createHeartbeatScheduler(
       overallTimeRemainingMs: computeRemainingMs(options.deadline, currentTime),
     };
 
-    emitAgentLog(heartbeat, options.onLog);
+    emitFromTimer(heartbeat);
 
     const lastStdoutAt = options.tracker.lastStdoutAt;
     if (lastStdoutAt === null) {
@@ -115,14 +133,11 @@ export function createHeartbeatScheduler(
     }
 
     quietTransportReported = true;
-    emitAgentLog(
-      {
-        type: "no_recent_transport_output",
-        quietForMs,
-        lastStdoutAt,
-      },
-      options.onLog,
-    );
+    emitFromTimer({
+      type: "no_recent_transport_output",
+      quietForMs,
+      lastStdoutAt,
+    });
   };
 
   return {

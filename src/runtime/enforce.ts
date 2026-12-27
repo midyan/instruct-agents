@@ -15,6 +15,8 @@ export const NORMAL_COMPLETION_STOP_REASON = "end_turn";
 export type StructuredOutputTurn = {
   rawText: string;
   stopReason?: string;
+  /** Token usage exactly as the agent reported it; its shape is not validated. */
+  usage?: unknown;
 };
 
 export type SubmitStructuredOutputPrompt = (

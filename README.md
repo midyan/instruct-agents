@@ -70,18 +70,46 @@ Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related 
 - **`onEvent`** — typed streaming events (session start, message chunks, tool calls, permission prompts). The session id is on `session_started` and on every event.
 - **`onSessionStarted`** — `{ sessionId }` as soon as the ACP session is created.
 - **`mcpServers`** — MCP server definitions passed to `session/new` for this run ([ACP shapes](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers)).
-- **`permissionPolicy`** — approve or deny tool permission requests by `ToolKind` or a custom `decide` callback. **Default: approve everything** (same as older releases).
+- **`permissionPolicy`** — approve or deny tool permission requests by `ToolKind` or a custom `decide` callback. **Default: approve everything** with the vendor's allow-once option. A Codex run throws `UnsupportedVendorOptionError` if its settings would skip a policy that can deny.
 - **`env`** — extra environment variables for the vendor adapter process on this call.
 
-See [`docs/vendors-mcp-permissions.md`](docs/vendors-mcp-permissions.md) for per-vendor permission behavior and global MCP notes.
+See [`docs/vendors-mcp-permissions.md`](https://github.com/midyan/instruct-agents/blob/development/docs/vendors-mcp-permissions.md) for which actions reach the policy with each vendor.
+
+### Trusting the project's own configuration
+
+A repository can carry agent configuration that runs commands, such as hooks and MCP servers. By default, Codex and Claude runs treat `cwd` as untrusted and don't load it. Your user-level configuration still loads.
+
+If you trust the repository, set `trustProjectConfig` on the agent:
+
+```ts
+const review = defineStructuredAgent({
+  cwd: "/path/to/your/repo",
+  trustProjectConfig: true,
+  vendor: Claude.vendor,
+  model: Claude.model.sonnet,
+  prompt: "Review the working tree.",
+  responseSchema: ResponseSchema,
+});
+```
+
+**Changed from 0.2.4 and earlier**, which always loaded project configuration:
+
+- `.codex/`, `.claude/`, `.mcp.json`, `AGENTS.md` (Codex) and `CLAUDE.md` (Claude) in `cwd` are ignored unless you set `trustProjectConfig: true`.
+- Codex now asks before every shell command, so `onEvent` reports more permission events. Without a policy they are approved, as before.
+- A policy that denies a Codex command or edit ends the run with `Agent stopped with reason "cancelled"`. Claude carries on without the denied action.
+- With a policy that can deny, Claude also asks before read-only shell commands and before tools your own settings allow.
+
+The option has no effect on Cursor, which keeps its own list of trusted folders.
 
 ### Stopping agents and cleaning up
 
-- Pass `signal` with an `AbortController`'s signal to stop the agent adapter and any child processes it started.
+- Pass `signal` with an `AbortController`'s signal to stop the agent adapter and any child processes it started. On an abort or timeout the agent is first asked to cancel its turn (`session/cancel`), then killed after at most one second.
 - Use `onAgentStarted` to receive the adapter `pid` and process-group id as soon as spawn succeeds.
 - Import `shutdownAllProcessGroups()` to stop every agent process group the package is tracking, for example when your host shuts down. The package also installs `installProcessSignalHandlers()` on import so `SIGINT` / `SIGTERM` trigger the same cleanup when not running under Vitest.
 
 Catchable errors for failed runs include `TurnTimeoutError`, `AgentSpawnError` (missing CLI or spawn failure), `AgentAbortedError`, and `AgentConnectionError` when the adapter exits before the turn completes.
+
+`StructuredOutputError` keeps the full prompts and raw output in `error.attempts`. They are left out of `JSON.stringify(error)` and console output, which show only their length, so log `error.attempts` only where private data is allowed.
 
 ## System 1 (JEV)
 

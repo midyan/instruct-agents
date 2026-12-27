@@ -102,4 +102,35 @@ describe("package events, MCP, permissions, and env", () => {
     expect(events).toContain("permission_request");
     expect(events).toContain("permission_outcome");
   });
+
+  it.each([
+    { announced: undefined, permission: "reject" },
+    { announced: "execute", permission: "reject" },
+    { announced: "read", permission: "allow-once" },
+  ])(
+    "applies byKind when the request has no kind and the tool call announced $announced",
+    async ({ announced, permission }) => {
+      const kinds: unknown[] = [];
+
+      const result = await agent({
+        process: {
+          command: process.execPath,
+          args: [fixturePath("permission-agent.mjs")],
+        },
+        ...(announced === undefined
+          ? {}
+          : { env: { FIXTURE_ANNOUNCED_KIND: announced } }),
+        permissionPolicy: { byKind: { execute: "deny" } },
+        trace: false,
+        onEvent: (event) => {
+          if (event.type === "permission_request") {
+            kinds.push(event.kind);
+          }
+        },
+      });
+
+      expect(result).toEqual({ ok: true, permission });
+      expect(kinds).toEqual([announced]);
+    },
+  );
 });

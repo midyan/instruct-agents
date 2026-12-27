@@ -107,13 +107,26 @@ export type RunStructuredAgentOptions = {
   mcpServers?: AgentMcpServer[];
   /** Merged into the adapter process environment for this call. */
   env?: Record<string, string>;
-  /** Controls which tool permission requests are approved. Defaults to approve all. */
+  /**
+   * Controls which tool permission requests are approved. Defaults to approve all.
+   * Codex runs throw `UnsupportedVendorOptionError` when a policy that can deny
+   * would be skipped, for example with `trustProjectConfig`.
+   */
   permissionPolicy?: PermissionPolicy;
 };
 
 type StructuredAgentDefinitionFields = {
   name?: string;
+  /** Project directory. Its own agent configuration is untrusted by default. */
   cwd: string;
+  /**
+   * Loads agent configuration from `cwd`: settings, hooks, MCP servers and
+   * instruction files. These can run commands, so set it only for repositories
+   * you trust. Applies to Codex and Claude; custom vendors receive it in
+   * `resolveProcess` and must apply it themselves.
+   * @default false
+   */
+  trustProjectConfig?: boolean;
   model: string;
   modelContextWindow?: number;
   reasoningEffort?: ReasoningEffort;

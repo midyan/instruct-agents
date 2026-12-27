@@ -5,9 +5,17 @@ import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
 import { resolveAgentProcess } from "./resolve-agent-process.js";
 import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
-import { runAgentProcessWithTimeout } from "./process-timeout.js";
+import {
+  runAgentProcessWithTimeout,
+  throwIfAborted,
+} from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
 import { mergeAgentSpawnEnv } from "./spawn-env.js";
+import {
+  createTurnCancellation,
+  type TurnCancellation,
+} from "./turn-cancellation.js";
+import { resolveLaunchGuards } from "../vendors/launch-guards.js";
 import type { z } from "zod";
 
 import type {
@@ -28,6 +36,7 @@ function resolveClientInfo(options?: RunStructuredAgentOptions): ClientInfo {
 function buildSessionOptions<TIn, TOut>(
   definition: StructuredAgentDefinition<TIn, TOut>,
   clientInfo: ClientInfo,
+  cancellation: TurnCancellation,
   options?: RunStructuredAgentOptions,
   onSessionUpdate?: AcpSessionOptions["onSessionUpdate"],
 ): AcpSessionOptions {
@@ -40,6 +49,7 @@ function buildSessionOptions<TIn, TOut>(
     mcpServers: options?.mcpServers,
     permissionPolicy: options?.permissionPolicy,
     onAgentEvent: options?.onEvent,
+    cancellation,
     onSessionStarted: (sessionId) => {
       options?.onSessionStarted?.({ sessionId });
     },
@@ -74,48 +84,68 @@ export async function runStructuredAgent<TIn, TOut>(
 
   try {
     await observability.notifyStart();
+    throwIfAborted(options?.signal);
 
+    const cancellation = createTurnCancellation();
     const sessionOptions = buildSessionOptions(
       definition,
       resolveClientInfo(options),
+      cancellation,
       options,
       observability.handleSessionUpdate,
     );
-    const process = resolveAgentProcess(definition, options);
+    const vendorProcess = resolveAgentProcess(definition, options);
+    const env = mergeAgentSpawnEnv(vendorProcess.env, options?.env);
+    const guards = resolveLaunchGuards({
+      definition,
+      permissionPolicy: options?.permissionPolicy,
+      env: env ?? process.env,
+    });
     const agentProcess = spawnAgentProcess({
-      command: process.command,
-      args: process.args,
+      command: vendorProcess.command,
+      args: vendorProcess.args,
       cwd: sessionOptions.cwd,
-      env: mergeAgentSpawnEnv(process.env, options?.env),
+      env: guards.env ? { ...(env ?? process.env), ...guards.env } : env,
       captureStderr: sessionOptions.onStderr !== undefined,
       onStderr: sessionOptions.onStderr,
     });
 
     await agentProcess.ready;
 
-    options?.onAgentStarted?.({
-      pid: agentProcess.pid,
-      pgid: agentProcess.pgid,
-    });
-
-    observability.attachToProcess(agentProcess.stdout);
+    try {
+      options?.onAgentStarted?.({
+        pid: agentProcess.pid,
+        pgid: agentProcess.pgid,
+      });
+      observability.attachToProcess(agentProcess.stdout);
+    } catch (error) {
+      await agentProcess.dispose();
+      throw error;
+    }
 
     const result = await runAgentProcessWithTimeout(
       agentProcess,
       timeoutMs,
       () =>
-        runAcpSession(agentProcess, sessionOptions, (submitPrompt) =>
-          enforceStructuredOutput({
-            originalTask: taskPrompt,
-            responseSchema: definition.responseSchema as z.ZodType<TOut>,
-            responseOptions:
-              "responseOptions" in definition
-                ? definition.responseOptions
-                : undefined,
-            submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
-          }),
+        runAcpSession(
+          agentProcess,
+          {
+            ...sessionOptions,
+            sessionMeta: guards.sessionMeta,
+            sessionMode: guards.sessionMode,
+          },
+          (submitPrompt) =>
+            enforceStructuredOutput({
+              originalTask: taskPrompt,
+              responseSchema: definition.responseSchema as z.ZodType<TOut>,
+              responseOptions:
+                "responseOptions" in definition
+                  ? definition.responseOptions
+                  : undefined,
+              submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
+            }),
         ),
-      { signal: options?.signal },
+      { signal: options?.signal, cancelTurn: cancellation.cancel },
     );
 
     await observability.notifySuccess(result);

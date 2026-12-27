@@ -6,7 +6,11 @@ import {
   createStructuredAgentClientApp,
   type StructuredAgentClientOptions,
 } from "./client.js";
-import type { SubmitStructuredOutputPrompt } from "./enforce.js";
+import type {
+  StructuredOutputTurn,
+  SubmitStructuredOutputPrompt,
+} from "./enforce.js";
+import { AgentConnectionError } from "./errors.js";
 import {
   spawnAgentProcess,
   type AgentProcess,
@@ -15,6 +19,8 @@ import {
 import type { AgentMcpServer } from "./acp-session.js";
 import { createSessionStartedEvent } from "./agent-events.js";
 import type { PermissionPolicy } from "./permission-policy.js";
+import { throwIfAborted } from "./process-timeout.js";
+import type { TurnCancellation } from "./turn-cancellation.js";
 import type { AgentEvent, ClientInfo } from "./types.js";
 
 export type AcpSessionOptions = {
@@ -27,6 +33,11 @@ export type AcpSessionOptions = {
   permissionPolicy?: PermissionPolicy;
   onAgentEvent?: (event: AgentEvent) => void;
   onSessionStarted?: (sessionId: string) => void;
+  cancellation?: TurnCancellation;
+  /** `_meta` sent with `session/new`. */
+  sessionMeta?: Record<string, unknown>;
+  /** Mode to switch to when the adapter reports a different starting mode. */
+  sessionMode?: string;
 };
 
 export type RunAgentSessionOptions = AcpSessionOptions & {
@@ -61,17 +72,25 @@ async function authenticateCursorLogin(
   });
 }
 
+/** ACP still marks `usage` as unstable, so the SDK's response type leaves it out. */
+function readUsage(response: acp.PromptResponse): unknown {
+  return (response as { usage?: unknown }).usage;
+}
+
 async function submitStructuredPrompt(
   session: acp.ActiveSession,
   prompt: string,
-): Promise<{ rawText: string; stopReason?: string }> {
+): Promise<StructuredOutputTurn> {
   const textPromise = session.readText();
+  // It can fail while the prompt is still pending. The await below reports it.
+  textPromise.catch(() => undefined);
   try {
     const response = await session.prompt(prompt);
-    const rawText = await textPromise.catch(() => "");
+    const rawText = await textPromise;
     return {
       rawText,
       stopReason: response.stopReason,
+      usage: readUsage(response),
     };
   } catch (error) {
     await textPromise.catch(() => undefined);
@@ -81,11 +100,28 @@ async function submitStructuredPrompt(
 
 function createSessionBuilder(
   ctx: acp.ClientContext,
-  options: Pick<AcpSessionOptions, "cwd" | "mcpServers">,
+  options: Pick<AcpSessionOptions, "cwd" | "mcpServers" | "sessionMeta">,
 ) {
   return ctx.buildSession({
     cwd: options.cwd,
     mcpServers: options.mcpServers ?? [],
+    ...(options.sessionMeta && { _meta: options.sessionMeta }),
+  });
+}
+
+async function applySessionMode(
+  ctx: acp.ClientContext,
+  session: acp.ActiveSession,
+  modeId: string | undefined,
+): Promise<void> {
+  const current = session.modes?.currentModeId;
+  if (modeId === undefined || current === undefined || current === modeId) {
+    return;
+  }
+
+  await ctx.request(acp.methods.agent.session.setMode, {
+    sessionId: session.sessionId,
+    modeId,
   });
 }
 
@@ -93,7 +129,13 @@ async function runStructuredPromptLoop<T>(
   ctx: acp.ClientContext,
   options: Pick<
     AcpSessionOptions,
-    "cwd" | "mcpServers" | "onAgentEvent" | "onSessionStarted"
+    | "cwd"
+    | "mcpServers"
+    | "onAgentEvent"
+    | "onSessionStarted"
+    | "sessionMeta"
+    | "sessionMode"
+    | "cancellation"
   >,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<T> {
@@ -102,12 +144,31 @@ async function runStructuredPromptLoop<T>(
     const sessionStarted = createSessionStartedEvent(session.sessionId);
     options.onAgentEvent?.(sessionStarted);
     options.onSessionStarted?.(session.sessionId);
+    await applySessionMode(ctx, session, options.sessionMode);
 
-    const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) =>
-      submitStructuredPrompt(session, prompt);
+    const { cancellation } = options;
+    const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) => {
+      throwIfAborted(cancellation?.signal);
+      const turn = submitStructuredPrompt(session, prompt);
+      return cancellation === undefined
+        ? turn
+        : cancellation.trackTurn(turn, () =>
+            ctx.notify(acp.methods.agent.session.cancel, {
+              sessionId: session.sessionId,
+            }),
+          );
+    };
 
     return run(submitPrompt);
   });
+}
+
+function toConnectionError(reason: unknown): AgentConnectionError {
+  const connectionError = new AgentConnectionError(
+    reason instanceof Error ? reason.message : String(reason),
+  );
+  connectionError.cause = reason;
+  return connectionError;
 }
 
 /** Runs ACP initialization and session work on an already-spawned adapter process. */
@@ -122,10 +183,16 @@ export async function runAcpSession<T>(
     onSessionUpdate: options.onSessionUpdate,
     permissionPolicy: options.permissionPolicy,
     onAgentEvent: options.onAgentEvent,
+    cancelSignal: options.cancellation?.signal,
   });
   const stream = createAcpStream(agentProcess);
 
-  return clientApp.connectWith(stream, async (ctx) => {
+  let connectionSignal: AbortSignal | undefined;
+  clientApp.onConnect((connection) => {
+    connectionSignal = connection.signal;
+  });
+
+  const session = clientApp.connectWith(stream, async (ctx) => {
     const initResult = await ctx.request(acp.methods.agent.initialize, {
       protocolVersion: acp.PROTOCOL_VERSION,
       clientCapabilities: {},
@@ -138,6 +205,17 @@ export async function runAcpSession<T>(
     await authenticateCursorLogin(ctx, initResult);
     return runStructuredPromptLoop(ctx, options, run);
   });
+
+  try {
+    return await session;
+  } catch (error) {
+    // The SDK rejects with the close reason itself, so identity tells a lost
+    // connection apart from an error thrown by the run or a callback.
+    if (connectionSignal?.aborted && connectionSignal.reason === error) {
+      throw toConnectionError(error);
+    }
+    throw error;
+  }
 }
 
 function toSpawnOptions(

@@ -25,7 +25,7 @@ describe("resolvePackageBin", () => {
   });
 
   it("resolves packages that expose bin as a single string path", () => {
-    expect(resolvePackageBin("nanoid")).toContain("nanoid.js");
+    expect(resolvePackageBin("prettier")).toContain("prettier.cjs");
   });
 
   it("throws when the requested bin name is missing", () => {
