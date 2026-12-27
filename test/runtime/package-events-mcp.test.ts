@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { Composer, defineStructuredAgent } from "../../src/runtime/index.js";
+import {
+  Composer,
+  defineStructuredAgent,
+  type PermissionPolicy,
+} from "../../src/runtime/index.js";
 import { fixturePath } from "../helpers/fixtures.js";
 
 const ResponseSchema = z.object({
@@ -106,10 +110,26 @@ describe("package events, MCP, permissions, and env", () => {
   it.each([
     { announced: undefined, permission: "reject" },
     { announced: "execute", permission: "reject" },
-    { announced: "read", permission: "allow-once" },
-  ])(
+    {
+      announced: "read",
+      permission: "allow-once",
+      byKind: { execute: "deny", read: "allow" } as const,
+    },
+  ] satisfies ReadonlyArray<{
+    announced: string | undefined;
+    permission: string;
+    byKind?: PermissionPolicy["byKind"];
+  }>)(
     "applies byKind when the request has no kind and the tool call announced $announced",
-    async ({ announced, permission }) => {
+    async ({
+      announced,
+      permission,
+      byKind,
+    }: {
+      announced: string | undefined;
+      permission: string;
+      byKind?: PermissionPolicy["byKind"];
+    }) => {
       const kinds: unknown[] = [];
 
       const result = await agent({
@@ -120,7 +140,9 @@ describe("package events, MCP, permissions, and env", () => {
         ...(announced === undefined
           ? {}
           : { env: { FIXTURE_ANNOUNCED_KIND: announced } }),
-        permissionPolicy: { byKind: { execute: "deny" } },
+        permissionPolicy: {
+          byKind: byKind ?? { execute: "deny" },
+        },
         trace: false,
         onEvent: (event) => {
           if (event.type === "permission_request") {

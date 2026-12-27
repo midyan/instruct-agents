@@ -42,11 +42,25 @@ export type StructuredAgentClientOptions = {
  * "Always allow" is not a substitute: it also approves later requests that the
  * policy has not seen.
  */
+export type SelectPermissionOptionIdOptions = {
+  allowPermanentGrants?: boolean;
+};
+
 export function selectPermissionOptionId(
   options: PermissionOption[],
+  selectionOptions: SelectPermissionOptionIdOptions = {},
 ): string | null {
   const allowOnce = options.find((option) => option.kind === "allow_once");
-  return allowOnce?.optionId ?? null;
+  if (allowOnce !== undefined) {
+    return allowOnce.optionId;
+  }
+  if (selectionOptions.allowPermanentGrants === true) {
+    const allowAlways = options.find(
+      (option) => option.kind === "allow_always",
+    );
+    return allowAlways?.optionId ?? null;
+  }
+  return null;
 }
 
 /** Auto-approves tool permissions unless a policy refuses the action. */
@@ -55,7 +69,9 @@ export function buildPermissionResponse(
   policy: PermissionPolicy = DEFAULT_PERMISSION_POLICY,
 ): RequestPermissionResponse {
   const decision = resolvePermissionDecisionSync(params, policy);
-  return buildPermissionResponseForDecision(params, decision).response;
+  return buildPermissionResponseForDecision(params, decision, {
+    allowPermanentGrants: policy.allowPermanentGrants,
+  }).response;
 }
 
 async function decideUnlessCancelled(
@@ -105,7 +121,9 @@ export async function resolvePermissionResponse(
     policy,
     options.cancelSignal,
   );
-  const built = buildPermissionResponseForDecision(params, decision);
+  const built = buildPermissionResponseForDecision(params, decision, {
+    allowPermanentGrants: policy.allowPermanentGrants,
+  });
   options.onAgentEvent?.(
     createPermissionOutcomeEvent(params, built.outcome, built.optionId),
   );

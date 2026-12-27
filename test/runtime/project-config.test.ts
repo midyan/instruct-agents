@@ -117,7 +117,10 @@ describe("Codex with the real adapter", { timeout: 60_000 }, () => {
 
   it.each([
     ["decide", { decide: () => "allow" } satisfies PermissionPolicy],
-    ["byKind", { byKind: { edit: "deny" } } satisfies PermissionPolicy],
+    [
+      "byKind",
+      { byKind: { edit: "deny", execute: "allow" } } satisfies PermissionPolicy,
+    ],
     ["no policy", undefined],
   ])("asks before a command and runs it with %s", async (_form, policy) => {
     const result = await run({
@@ -248,7 +251,10 @@ describe("Claude with the real adapter", { timeout: 60_000 }, () => {
 
   it.each([
     ["decide", { decide: () => "allow" } satisfies PermissionPolicy],
-    ["byKind", { byKind: { edit: "deny" } } satisfies PermissionPolicy],
+    [
+      "byKind",
+      { byKind: { edit: "deny", execute: "allow" } } satisfies PermissionPolicy,
+    ],
     ["no policy", undefined],
   ])("still runs a command with %s", async (_form, policy) => {
     const result = await run({
