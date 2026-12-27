@@ -70,6 +70,7 @@ export async function createAgentRunObservability(
   let detachStdout: (() => void) | undefined;
   let transcript: AgentTranscriptRecorder | undefined;
 
+  let outcomeReported = false;
   let transcriptWarningEmitted = false;
   const warnTranscriptFailure = (error: unknown): void => {
     if (transcriptWarningEmitted) {
@@ -146,15 +147,27 @@ export async function createAgentRunObservability(
     },
     async notifySuccess(result) {
       const endedAt = Date.now();
-      emitAgentLog(emitEnd("success", endedAt), onLog);
+      // A failed write still fails the run, so it has to happen before success is reported.
       await transcript?.recordResult(result);
       await transcript?.finish("success", endedAt);
+      outcomeReported = true;
+      emitAgentLog(emitEnd("success", endedAt), onLog);
     },
     async notifyFailure(error) {
+      if (outcomeReported) {
+        return;
+      }
+
+      outcomeReported = true;
       const endedAt = Date.now();
-      emitAgentLog(emitEnd("failure", endedAt, error), onLog);
-      await transcript?.recordError(error);
-      await transcript?.finish("failure", endedAt);
+      // The caller needs `error`, so problems while reporting it only warn.
+      try {
+        emitAgentLog(emitEnd("failure", endedAt, error), onLog);
+      } catch (logError) {
+        warnReportingFailure("onLog failed on agent_end", logError);
+      }
+      await transcript?.recordError(error).catch(warnTranscriptFailure);
+      await transcript?.finish("failure", endedAt).catch(warnTranscriptFailure);
     },
     dispose() {
       heartbeat.stop();

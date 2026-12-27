@@ -210,13 +210,14 @@ export async function openTranscriptAgent(
       summary.durationMs = durationMs;
       summary.outcome = outcome;
 
+      // `run.json` can be rewritten if this fails, but the end line cannot, so it goes last.
+      await writeRunMetadata(run);
       await appendTranscriptEvent(filePath, {
         type: "end",
         outcome,
         endedAt,
         durationMs,
       });
-      await writeRunMetadata(run);
     },
   };
 }
