@@ -11,7 +11,10 @@ export {
   CommandError,
   CommandTimeoutError,
   GitSnapshotMismatchError,
+  InvalidWorktreeRefError,
+  WorktreeBranchCommitMismatchError,
   WorktreeBranchMismatchError,
+  WorktreeHeadMismatchError,
   WorktreePathConflictError,
 } from "./errors.js";
 export type { CommandErrorResult, GitSnapshotMismatchKind } from "./errors.js";

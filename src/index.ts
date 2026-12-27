@@ -139,7 +139,10 @@ export {
   CommandError,
   CommandTimeoutError,
   GitSnapshotMismatchError,
+  InvalidWorktreeRefError,
+  WorktreeBranchCommitMismatchError,
   WorktreeBranchMismatchError,
+  WorktreeHeadMismatchError,
   WorktreePathConflictError,
 } from "./shared/index.js";
 
