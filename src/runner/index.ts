@@ -17,20 +17,22 @@ export {
   type Definition,
   type Deps,
 } from "./core.js";
+export { acpRunner, claudeManaged, mapAcp, mapClaude } from "./adapters.js";
 export {
-  acpRunner,
-  claudeManaged,
   cursorAutomation,
   cursorCloud,
-  mapAcp,
-  mapClaude,
   mapCursor,
-  outcomeFromBody,
   webhookTrigger,
-  type AcpHost,
-  type Net,
-  type Sse,
-} from "./adapters.js";
+  type CursorOptions,
+  type WebhookOptions,
+} from "./cursor-cloud.js";
+export {
+  cursorToolSlot,
+  CURSOR_LIMITATION_MAPPERS_INTEGRATED,
+} from "./cursor-limitation-mappers.js";
+export { outcomeFromBody } from "./outcome.js";
+export { parseSse, realNet, type Net, type Sse } from "./cursor-http.js";
+export type { AcpHost } from "./adapters.js";
 export { FileRunStore, defaultFileRunStore } from "./file-store.js";
 export { localAgentRunner } from "./local-runner.js";
 export {
