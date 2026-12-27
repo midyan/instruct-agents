@@ -5,7 +5,10 @@ import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
 import { resolveAgentProcess } from "./resolve-agent-process.js";
 import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
-import { runAgentProcessWithTimeout } from "./process-timeout.js";
+import {
+  runAgentProcessWithTimeout,
+  throwIfAborted,
+} from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
 import { mergeAgentSpawnEnv } from "./spawn-env.js";
 import type { z } from "zod";
@@ -74,6 +77,7 @@ export async function runStructuredAgent<TIn, TOut>(
 
   try {
     await observability.notifyStart();
+    throwIfAborted(options?.signal);
 
     const sessionOptions = buildSessionOptions(
       definition,

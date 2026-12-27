@@ -5,7 +5,7 @@ export type RunAgentProcessOptions = {
   signal?: AbortSignal;
 };
 
-function throwIfAborted(signal: AbortSignal | undefined): void {
+export function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {
     throw new AgentAbortedError();
   }
@@ -17,7 +17,10 @@ export async function runAgentProcessWithTimeout<T>(
   run: () => Promise<T>,
   options?: RunAgentProcessOptions,
 ): Promise<T> {
-  throwIfAborted(options?.signal);
+  if (options?.signal?.aborted) {
+    agentProcess.killImmediately();
+    throw new AgentAbortedError();
+  }
 
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
