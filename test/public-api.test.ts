@@ -44,7 +44,10 @@ const PUBLIC_VALUE_EXPORTS = [
   "CommandTimeoutError",
   "GitSnapshotMismatchError",
   "WorktreeBranchMismatchError",
+  "WorktreeBranchCommitMismatchError",
+  "WorktreeHeadMismatchError",
   "WorktreePathConflictError",
+  "InvalidWorktreeRefError",
 ] as const;
 
 const INTERNAL_RUNTIME_EXPORTS = [
