@@ -10,7 +10,6 @@ export const ANTHROPIC_MODEL_ENV = "ANTHROPIC_MODEL";
 /** Maps a Claude definition to claude-agent-acp with model env and import guards. */
 export function resolveClaudeProcess(
   definition: Pick<StructuredAgentDefinitionBase<unknown>, "model">,
-  env: NodeJS.ProcessEnv = process.env,
 ): ResolvedVendorProcess {
   const adapterPath = resolvePackageBin(
     "@agentclientprotocol/claude-agent-acp",

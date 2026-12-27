@@ -10,12 +10,9 @@ import {
 
 describe("resolveClaudeProcess", () => {
   it("wraps claude-agent-acp with guards and ANTHROPIC_MODEL", () => {
-    const resolved = resolveClaudeProcess(
-      {
-        model: Claude.model.sonnet,
-      },
-      {},
-    );
+    const resolved = resolveClaudeProcess({
+      model: Claude.model.sonnet,
+    });
 
     expect(resolved.command).toBe(process.execPath);
     expect(resolved.args[0]).toContain("claude-launcher.mjs");
