@@ -156,3 +156,5 @@ docs/**
 !docs/vendors-mcp-permissions.md
 !docs/security/
 !docs/security/**
+!docs/acceptance/
+!docs/acceptance/**
