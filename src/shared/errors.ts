@@ -1,6 +1,12 @@
+export type GitDirtyPathState = {
+  path: string;
+  contentHash: string;
+};
+
 export type GitSnapshot = {
   headSha: string;
   dirtyPaths: readonly string[];
+  dirtyPathStates: readonly GitDirtyPathState[];
 };
 
 export class CommandError extends Error {

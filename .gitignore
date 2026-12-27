@@ -155,6 +155,7 @@ docs/**
 !docs/dependency-security.md
 !docs/runners.md
 !docs/vendors-mcp-permissions.md
+!docs/git-helpers.md
 !docs/security/
 !docs/security/**
 !docs/acceptance/
