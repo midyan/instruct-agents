@@ -44,21 +44,21 @@ Ship the remote-runner **interface**, **journal**, **file-based `RunStore`**, **
 
 ## QA ledger
 
-| ID | Check | Type | Result | Evidence | Run date (Bahia) | By |
-|---|---|---|---|---|---|---|
-| QA-4-001 | Store reference: `types.test.ts` strict compile regressions (T1–T6) | static | pass | `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/types.test.ts` | 2026-12-26 | agent |
-| QA-4-002 | Store reference: contract suite **34** scenarios (`smoke.ts`) | integration | pass | `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/smoke.ts`, output: `…/smoke-output.txt` | 2026-12-26 | agent |
-| QA-4-003 | **Planned contract suite** in `instruct-agents` (port of `smoke.ts`) | integration | planned | Target: `smoke.ts` as canonical scenario list (store path above) | — | — |
-| QA-4-004 | Repo **279** tests unchanged after interface land | unit | planned | `instruct-agents` CI | — | — |
-| QA-4-005 | Export §4 types from package public API | static | planned | package `exports` + doc review | — | — |
-| QA-4-006 | File-based `RunStore` + cross-process lease | integration | planned | new integration test | — | — |
-| QA-4-007 | Local runner: stdout journal before ACP SDK | integration | planned | AC-8 / **C4**, **M2** in repo suite | — | — |
-| QA-4-008 | Tool input, output, usage, `_meta` in saved log | integration | planned | Phase 1 exit test | — | — |
-| QA-4-009 | §3 option matrix: sent / obeyed / refused | integration | planned | **P1**, **T3** in repo suite | — | — |
-| QA-4-010 | `requireLogs` + `onIncompleteLogs` default warn / throw | unit | planned | **T2** | — | — |
-| QA-4-011 | `cleanup` refuses incomplete log; archive not delete | integration | planned | **M1** | — | — |
-| QA-4-012 | Fake runner for adapter contract (no network) | integration | planned | fake Cursor/Claude in suite | — | — |
-| QA-4-013 | Design doc §4 library steps 1–7 implemented | review | planned | code walkthrough vs report | — | — |
+| ID       | Check                                                                | Type        | Result  | Evidence                                                                                                                             | Run date (Bahia) | By    |
+| -------- | -------------------------------------------------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------- | ----- |
+| QA-4-001 | Store reference: `types.test.ts` strict compile regressions (T1–T6)  | static      | pass    | `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/types.test.ts`                          | 2026-12-26       | agent |
+| QA-4-002 | Store reference: contract suite **34** scenarios (`smoke.ts`)        | integration | pass    | `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/smoke.ts`, output: `…/smoke-output.txt` | 2026-12-26       | agent |
+| QA-4-003 | **Planned contract suite** in `instruct-agents` (port of `smoke.ts`) | integration | planned | Target: `smoke.ts` as canonical scenario list (store path above)                                                                     | —                | —     |
+| QA-4-004 | Repo **279** tests unchanged after interface land                    | unit        | planned | `instruct-agents` CI                                                                                                                 | —                | —     |
+| QA-4-005 | Export §4 types from package public API                              | static      | planned | package `exports` + doc review                                                                                                       | —                | —     |
+| QA-4-006 | File-based `RunStore` + cross-process lease                          | integration | planned | new integration test                                                                                                                 | —                | —     |
+| QA-4-007 | Local runner: stdout journal before ACP SDK                          | integration | planned | AC-8 / **C4**, **M2** in repo suite                                                                                                  | —                | —     |
+| QA-4-008 | Tool input, output, usage, `_meta` in saved log                      | integration | planned | Phase 1 exit test                                                                                                                    | —                | —     |
+| QA-4-009 | §3 option matrix: sent / obeyed / refused                            | integration | planned | **P1**, **T3** in repo suite                                                                                                         | —                | —     |
+| QA-4-010 | `requireLogs` + `onIncompleteLogs` default warn / throw              | unit        | planned | **T2**                                                                                                                               | —                | —     |
+| QA-4-011 | `cleanup` refuses incomplete log; archive not delete                 | integration | planned | **M1**                                                                                                                               | —                | —     |
+| QA-4-012 | Fake runner for adapter contract (no network)                        | integration | planned | fake Cursor/Claude in suite                                                                                                          | —                | —     |
+| QA-4-013 | Design doc §4 library steps 1–7 implemented                          | review      | planned | code walkthrough vs report                                                                                                           | —                | —     |
 
 ### Contract scenario map (store `smoke.ts` → Phase 1)
 

@@ -37,58 +37,59 @@ Ship **`cursorCloud`** (own SSE stream reader, not official SDK), **`cursorAutom
 **Verification:** Contract **M1**, **M4**, **L3**; live kill-caller test.
 
 **AC-11:** **Phase 2 exit tests (verbatim):**
+
 - Kill the caller during a live run, reattach, and get **every event once**.
 - A run that needs a **repair prompt** keeps the tool calls of **both turns**.
 - A crash **before the request** leads to **exactly one agent**. A **rejected** launch can be retried with the **same key**.
 - An **expired stream**, a **late first read**, and a **subagent** each give a **named gap**.
 - An **Automation** that continues in a **second run** has **both runs** in its log.  
-**Verification:** Manual / capped live test on disposable repo + contract fakes for regressions.
+  **Verification:** Manual / capped live test on disposable repo + contract fakes for regressions.
 
 **AC-12:** **Options on Cursor cloud:** public HTTP MCP **sent**; stdio/localhost/private MCP **refused**; `permissionPolicy` deny **refused**; `commit` required with `repo` (**P1** subset on `cursorCloud`).  
 **Verification:** Contract **P1** (Cursor paths); live MCP smoke optional.
 
 ## QA ledger
 
-| ID | Check | Type | Result | Evidence | Run date (Bahia) | By |
-|---|---|---|---|---|---|---|
-| QA-5-001 | Store reference: `cursorCloud` / `cursorAutomation` / `webhookTrigger` fakes in contract suite | integration | pass | `…/11-interface/smoke.ts` scenarios OK0–OK3, C1, C5–C6, L1–L5, H1b–H4, M1, M4; `smoke-output.txt` | 2026-12-26 | agent |
-| QA-5-002 | Store reference: adapter sketches typecheck | static | pass | `…/11-interface/adapters.ts`, `types.test.ts` | 2026-12-26 | agent |
-| QA-5-003 | **Planned contract suite** in repo (same scenarios as store `smoke.ts`) | integration | planned | Canonical list: `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/smoke.ts` | — | — |
-| QA-5-004 | `cursorCloud` production adapter + SSE reader | integration | planned | instruct-agents package | — | — |
-| QA-5-005 | `cursorAutomation` + dual-key log read | integration | planned | adapter tests | — | — |
-| QA-5-006 | `webhookTrigger` trigger-only vs `readWith` | integration | planned | **OK3** in repo | — | — |
-| QA-5-007 | Live: kill caller, reattach, events once | manual | planned | Phase 2 exit test §7 | — | — |
-| QA-5-008 | Live: repair prompt both turns' tool calls | manual | planned | exit test §7 | — | — |
-| QA-5-009 | Live: crash before request → one agent; rejected launch same key retry | manual | planned | exit test §7 | — | — |
-| QA-5-010 | Live: expired stream, late first read, subagent → named gaps | manual | planned | exit test §7 | — | — |
-| QA-5-011 | Live: Automation second run in log | manual | planned | exit test §7 | — | — |
-| QA-5-012 | Paid Cursor test gates (window, 64KB, failure discrimination, disconnects) | manual | planned | §7 paid test table; ordering vs Claude | — | — |
-| QA-5-013 | Concurrency `400` / stream rate limits handled | integration | planned | **L2b**, **L3**; §6 rule 14 | — | — |
-| QA-5-014 | `requireLogs: { tool_calls: "no_silent_loss" }` refuses Cursor until live test clears | unit | planned | **P1** `requireLogs` path | — | — |
+| ID       | Check                                                                                          | Type        | Result  | Evidence                                                                                                               | Run date (Bahia) | By    |
+| -------- | ---------------------------------------------------------------------------------------------- | ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------- | ----- |
+| QA-5-001 | Store reference: `cursorCloud` / `cursorAutomation` / `webhookTrigger` fakes in contract suite | integration | pass    | `…/11-interface/smoke.ts` scenarios OK0–OK3, C1, C5–C6, L1–L5, H1b–H4, M1, M4; `smoke-output.txt`                      | 2026-12-26       | agent |
+| QA-5-002 | Store reference: adapter sketches typecheck                                                    | static      | pass    | `…/11-interface/adapters.ts`, `types.test.ts`                                                                          | 2026-12-26       | agent |
+| QA-5-003 | **Planned contract suite** in repo (same scenarios as store `smoke.ts`)                        | integration | planned | Canonical list: `/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/smoke.ts` | —                | —     |
+| QA-5-004 | `cursorCloud` production adapter + SSE reader                                                  | integration | planned | instruct-agents package                                                                                                | —                | —     |
+| QA-5-005 | `cursorAutomation` + dual-key log read                                                         | integration | planned | adapter tests                                                                                                          | —                | —     |
+| QA-5-006 | `webhookTrigger` trigger-only vs `readWith`                                                    | integration | planned | **OK3** in repo                                                                                                        | —                | —     |
+| QA-5-007 | Live: kill caller, reattach, events once                                                       | manual      | planned | Phase 2 exit test §7                                                                                                   | —                | —     |
+| QA-5-008 | Live: repair prompt both turns' tool calls                                                     | manual      | planned | exit test §7                                                                                                           | —                | —     |
+| QA-5-009 | Live: crash before request → one agent; rejected launch same key retry                         | manual      | planned | exit test §7                                                                                                           | —                | —     |
+| QA-5-010 | Live: expired stream, late first read, subagent → named gaps                                   | manual      | planned | exit test §7                                                                                                           | —                | —     |
+| QA-5-011 | Live: Automation second run in log                                                             | manual      | planned | exit test §7                                                                                                           | —                | —     |
+| QA-5-012 | Paid Cursor test gates (window, 64KB, failure discrimination, disconnects)                     | manual      | planned | §7 paid test table; ordering vs Claude                                                                                 | —                | —     |
+| QA-5-013 | Concurrency `400` / stream rate limits handled                                                 | integration | planned | **L2b**, **L3**; §6 rule 14                                                                                            | —                | —     |
+| QA-5-014 | `requireLogs: { tool_calls: "no_silent_loss" }` refuses Cursor until live test clears          | unit        | planned | **P1** `requireLogs` path                                                                                              | —                | —     |
 
 ### Contract scenario index (Phase 2 / Cursor)
 
-| Scenario | Title (abbrev.) |
-|---|---|
-| OK0 | Healthy Cursor run; `unverified` tool_calls until live test |
-| OK1 | Expired stream → gaps on reattach |
-| OK2 | Crash after accept → retry finds same agent |
-| OK3 | Trigger-only webhook → `unknown`, null toolCalls |
-| C1 | Repair turn = new run id; both turns read |
-| C5 | Twin SSE id + crash between → both events read |
-| C6 | Truncated args/output → incomplete channels |
-| L1 | Crash after save, before POST → one send |
-| L2 | Automation crash after accept → `launch_unknown` |
-| L2b | Rejected launch does not consume key |
-| L3 | Failed status/cancel surfaces errors |
-| L4 | Repair crash → no double send |
-| L5 | Two waiters → one repair paid |
-| H1b | Task subagent → gap names `bc-sub` |
-| H2 | First read after retention window → gap |
-| H3 | `isError` / exit codes / unknown bodies |
-| H4 | Automation later run; never `complete` |
-| M1 | cleanup refuses gap; archive not delete |
-| M4 | `error`+`done` not end proof |
+| Scenario | Title (abbrev.)                                             |
+| -------- | ----------------------------------------------------------- |
+| OK0      | Healthy Cursor run; `unverified` tool_calls until live test |
+| OK1      | Expired stream → gaps on reattach                           |
+| OK2      | Crash after accept → retry finds same agent                 |
+| OK3      | Trigger-only webhook → `unknown`, null toolCalls            |
+| C1       | Repair turn = new run id; both turns read                   |
+| C5       | Twin SSE id + crash between → both events read              |
+| C6       | Truncated args/output → incomplete channels                 |
+| L1       | Crash after save, before POST → one send                    |
+| L2       | Automation crash after accept → `launch_unknown`            |
+| L2b      | Rejected launch does not consume key                        |
+| L3       | Failed status/cancel surfaces errors                        |
+| L4       | Repair crash → no double send                               |
+| L5       | Two waiters → one repair paid                               |
+| H1b      | Task subagent → gap names `bc-sub`                          |
+| H2       | First read after retention window → gap                     |
+| H3       | `isError` / exit codes / unknown bodies                     |
+| H4       | Automation later run; never `complete`                      |
+| M1       | cleanup refuses gap; archive not delete                     |
+| M4       | `error`+`done` not end proof                                |
 
 Full titles and assertions: store [`smoke.ts`](/cursor/stores/bc-01a2b4e4-2f9f-77ec-9918-98c2f98fcfa4/internal/remote-runners/11-interface/smoke.ts).
 

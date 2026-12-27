@@ -95,22 +95,22 @@ This acceptance pack covers [PR #61](https://github.com/midyan/instruct-agents/p
 
 ## QA ledger
 
-| ID | Check | Type | Result | Evidence | Run date (Bahia) | By |
-|---|---|---|---|---|---|---|
-| QA-001 | GitHub Actions — Typecheck | CI | pass | [workflow run 52040538600](https://github.com/midyan/instruct-agents/actions/runs/52040538600), job Typecheck @ `98cc7a9` | 2026-12-26 22:51 | agent |
-| QA-002 | GitHub Actions — Lint | CI | pass | same run, job Lint | 2026-12-26 22:51 | agent |
-| QA-003 | GitHub Actions — Format | CI | pass | same run, job Format | 2026-12-26 22:52 | agent |
-| QA-004 | GitHub Actions — Dependency audit | CI | pass | same run, job Dependency audit | 2026-12-26 22:52 | agent |
-| QA-005 | GitHub Actions — Build | CI | pass | same run, job Build | 2026-12-26 22:52 | agent |
-| QA-006 | GitHub Actions — Unit tests (pre-merge PR head) | CI | pass | [run 52040538600](https://github.com/midyan/instruct-agents/actions/runs/52040538600) @ `98cc7a9` (321 tests) | 2026-12-26 22:52 | agent |
-| QA-007 | Dependabot — `.github/dependabot.yml` | CI | pass | check run `.github/dependabot.yml` @ `98cc7a9` | 2026-12-26 22:51 | agent |
-| QA-008 | Local `npm run test` (isolated PR head) | integration | pass | `/agent/repos/instruct-agents` @ `98cc7a9`, Vitest **321 passed**; stand-in fixtures only | 2026-12-26 23:27 | agent |
-| QA-009 | Test count (IA-2 contribution) | review | pass | PR body: **+40** tests from this PR; merged stack **383** in QA-010 | 2026-12-26 23:29 | agent |
-| QA-010 | Post-merge-resolution CI (PR head → `development`) | CI | pass | [run 52044461586](https://github.com/midyan/instruct-agents/actions/runs/52044461586) @ `b60e081` — Typecheck, Lint, Format, Dependency audit, Build, Unit tests (**383 passed**); checkout tested merge preview into base `a10e568` | 2026-12-26 23:29 | agent |
-| QA-014 | `development` push CI @ merge commit `c2a5f04` | CI | planned | No workflow run on `c2a5f04` yet at doc update; content matches green `b60e081` merge CI | — | agent |
-| QA-011 | Real Cursor / Claude / Codex CLI runs | manual | skip | Explicitly out of scope per PR body; fixtures only | — | n/a |
-| QA-012 | Phase 0 doc exit test wording | review | pass | Matched to AC-P0-1…P0-4 above | 2026-12-26 23:26 | agent |
-| QA-013 | Yan human sign-off after merge | manual | planned | Pending merge + acceptance review | — | human |
+| ID     | Check                                              | Type        | Result  | Evidence                                                                                                                                                                                                                             | Run date (Bahia) | By    |
+| ------ | -------------------------------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- | ----- |
+| QA-001 | GitHub Actions — Typecheck                         | CI          | pass    | [workflow run 52040538600](https://github.com/midyan/instruct-agents/actions/runs/52040538600), job Typecheck @ `98cc7a9`                                                                                                            | 2026-12-26 22:51 | agent |
+| QA-002 | GitHub Actions — Lint                              | CI          | pass    | same run, job Lint                                                                                                                                                                                                                   | 2026-12-26 22:51 | agent |
+| QA-003 | GitHub Actions — Format                            | CI          | pass    | same run, job Format                                                                                                                                                                                                                 | 2026-12-26 22:52 | agent |
+| QA-004 | GitHub Actions — Dependency audit                  | CI          | pass    | same run, job Dependency audit                                                                                                                                                                                                       | 2026-12-26 22:52 | agent |
+| QA-005 | GitHub Actions — Build                             | CI          | pass    | same run, job Build                                                                                                                                                                                                                  | 2026-12-26 22:52 | agent |
+| QA-006 | GitHub Actions — Unit tests (pre-merge PR head)    | CI          | pass    | [run 52040538600](https://github.com/midyan/instruct-agents/actions/runs/52040538600) @ `98cc7a9` (321 tests)                                                                                                                        | 2026-12-26 22:52 | agent |
+| QA-007 | Dependabot — `.github/dependabot.yml`              | CI          | pass    | check run `.github/dependabot.yml` @ `98cc7a9`                                                                                                                                                                                       | 2026-12-26 22:51 | agent |
+| QA-008 | Local `npm run test` (isolated PR head)            | integration | pass    | `/agent/repos/instruct-agents` @ `98cc7a9`, Vitest **321 passed**; stand-in fixtures only                                                                                                                                            | 2026-12-26 23:27 | agent |
+| QA-009 | Test count (IA-2 contribution)                     | review      | pass    | PR body: **+40** tests from this PR; merged stack **383** in QA-010                                                                                                                                                                  | 2026-12-26 23:29 | agent |
+| QA-010 | Post-merge-resolution CI (PR head → `development`) | CI          | pass    | [run 52044461586](https://github.com/midyan/instruct-agents/actions/runs/52044461586) @ `b60e081` — Typecheck, Lint, Format, Dependency audit, Build, Unit tests (**383 passed**); checkout tested merge preview into base `a10e568` | 2026-12-26 23:29 | agent |
+| QA-014 | `development` push CI @ merge commit `c2a5f04`     | CI          | planned | No workflow run on `c2a5f04` yet at doc update; content matches green `b60e081` merge CI                                                                                                                                             | —                | agent |
+| QA-011 | Real Cursor / Claude / Codex CLI runs              | manual      | skip    | Explicitly out of scope per PR body; fixtures only                                                                                                                                                                                   | —                | n/a   |
+| QA-012 | Phase 0 doc exit test wording                      | review      | pass    | Matched to AC-P0-1…P0-4 above                                                                                                                                                                                                        | 2026-12-26 23:26 | agent |
+| QA-013 | Yan human sign-off after merge                     | manual      | planned | Pending merge + acceptance review                                                                                                                                                                                                    | —                | human |
 
 ## Sign-off
 
@@ -122,7 +122,7 @@ This acceptance pack covers [PR #61](https://github.com/midyan/instruct-agents/p
 
 ### AC without dedicated automated assertions (non-blocking)
 
-| AC | Gap |
-|---|---|
+| AC           | Gap                                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
 | **AC-BEH-3** | Success-path ordering of transcript write vs `agent_end` is enforced in code only; no test fails if order regresses. |
-| **AC-BEH-4** | `AgentReportingWarning` warning **type** is not asserted in tests (only behaviour that the original error is kept). |
+| **AC-BEH-4** | `AgentReportingWarning` warning **type** is not asserted in tests (only behaviour that the original error is kept).  |

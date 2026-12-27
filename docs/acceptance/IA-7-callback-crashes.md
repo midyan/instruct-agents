@@ -28,17 +28,17 @@ Parent task: **IA-1** (instruct-agents hardening). Repository: [midyan/instruct-
 
 ## QA ledger
 
-| ID | Check | Type | Result | Evidence | Run date (Bahia) | By |
-|---|---|---|---|---|---|---|
-| QA-001 | Baseline: sync `onLog` throw on heartbeat warns once (regression guard for #63, in scope for IA-7 stack) | unit | pass | `midyan/instruct-agents` @ `a10e568` — `test/runtime/agent-log.test.ts` (`warns once and keeps running when onLog throws`) | Sat 26 Dec 2026 | agent |
-| QA-002 | Rejecting `async` `onLog` during heartbeat does not crash host | unit | planned | — | — | agent |
-| QA-003 | Rejecting/async `onLog` on `agent_start` / `agent_end` / observability path | unit | planned | — | — | agent |
-| QA-004 | Throwing `onStderr` on stderr `data` does not crash host | unit | planned | — | — | agent |
-| QA-005 | `runCommand` with missing executable rejects promise | unit | planned | — | — | agent |
-| QA-006 | Callback sweep: no unguarded throw/reject surfaces (`onEvent`, lifecycle, reporting) | review | planned | PR file list + `src/runtime/**`, `src/shared/command.ts` | — | agent |
-| QA-007 | Agent spawn `ENOENT` still rejects `ready` with `AgentSpawnError` (no regression) | unit | planned | `test/runtime/spawn-agent.test.ts` existing ENOENT case @ `development` | — | agent |
-| QA-008 | `npm run verify` on IA-7 PR head | CI | planned | GitHub Actions run link | — | agent |
-| QA-009 | Real child-process repro removed or gated (if added for IA-7) | integration | planned | test file path from PR | — | agent |
+| ID     | Check                                                                                                    | Type        | Result  | Evidence                                                                                                                   | Run date (Bahia) | By    |
+| ------ | -------------------------------------------------------------------------------------------------------- | ----------- | ------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----- |
+| QA-001 | Baseline: sync `onLog` throw on heartbeat warns once (regression guard for #63, in scope for IA-7 stack) | unit        | pass    | `midyan/instruct-agents` @ `a10e568` — `test/runtime/agent-log.test.ts` (`warns once and keeps running when onLog throws`) | Sat 26 Dec 2026  | agent |
+| QA-002 | Rejecting `async` `onLog` during heartbeat does not crash host                                           | unit        | planned | —                                                                                                                          | —                | agent |
+| QA-003 | Rejecting/async `onLog` on `agent_start` / `agent_end` / observability path                              | unit        | planned | —                                                                                                                          | —                | agent |
+| QA-004 | Throwing `onStderr` on stderr `data` does not crash host                                                 | unit        | planned | —                                                                                                                          | —                | agent |
+| QA-005 | `runCommand` with missing executable rejects promise                                                     | unit        | planned | —                                                                                                                          | —                | agent |
+| QA-006 | Callback sweep: no unguarded throw/reject surfaces (`onEvent`, lifecycle, reporting)                     | review      | planned | PR file list + `src/runtime/**`, `src/shared/command.ts`                                                                   | —                | agent |
+| QA-007 | Agent spawn `ENOENT` still rejects `ready` with `AgentSpawnError` (no regression)                        | unit        | planned | `test/runtime/spawn-agent.test.ts` existing ENOENT case @ `development`                                                    | —                | agent |
+| QA-008 | `npm run verify` on IA-7 PR head                                                                         | CI          | planned | GitHub Actions run link                                                                                                    | —                | agent |
+| QA-009 | Real child-process repro removed or gated (if added for IA-7)                                            | integration | planned | test file path from PR                                                                                                     | —                | agent |
 
 ## Sign-off
 
