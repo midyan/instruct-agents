@@ -109,6 +109,8 @@ The option has no effect on Cursor, which keeps its own list of trusted folders.
 
 Catchable errors for failed runs include `TurnTimeoutError`, `AgentSpawnError` (missing CLI or spawn failure), `AgentAbortedError`, and `AgentConnectionError` when the adapter exits before the turn completes.
 
+The run doesn't wait for `on...` callbacks. If an `async` one rejects, or `onStderr` throws, the run continues and Node emits one `AgentReportingWarning` per callback.
+
 `StructuredOutputError` keeps the full prompts and raw output in `error.attempts`. They are left out of `JSON.stringify(error)` and console output, which show only their length, so log `error.attempts` only where private data is allowed.
 
 ## System 1 (JEV)

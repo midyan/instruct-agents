@@ -2,6 +2,7 @@ import { assertExclusiveSchemaFields } from "./agent-definition-guards.js";
 import { enforceStructuredOutput } from "./enforce.js";
 import { OverallRuntimeBudgetExhaustedError } from "./errors.js";
 import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
+import { guardCallbacks } from "./guard-callbacks.js";
 import { resolveAgentProcess } from "./resolve-agent-process.js";
 import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
@@ -60,8 +61,9 @@ function buildSessionOptions<TIn, TOut>(
 export async function runStructuredAgent<TIn, TOut>(
   definition: StructuredAgentDefinition<TIn, TOut>,
   taskPrompt: string,
-  options?: RunStructuredAgentOptions,
+  runOptions?: RunStructuredAgentOptions,
 ): Promise<TOut> {
+  const options = guardCallbacks(runOptions);
   assertExclusiveSchemaFields(definition, "runtime");
 
   const startedAt = Date.now();

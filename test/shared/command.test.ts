@@ -152,4 +152,73 @@ describe("runCommand", () => {
 
     vi.useRealTimers();
   });
+
+  it.each([false, true])(
+    "rejects with a CommandError when the command cannot start (allowFailure: %s)",
+    async (allowFailure) => {
+      const error = await runCommand({
+        command: "/no/such/command",
+        args: ["--flag"],
+        allowFailure,
+      }).catch((reason: unknown) => reason);
+
+      expect(error).toBeInstanceOf(CommandError);
+      expect(error).toMatchObject({
+        message:
+          'Could not start "/no/such/command": spawn /no/such/command ENOENT',
+        cause: { code: "ENOENT" },
+        result: {
+          command: "/no/such/command",
+          args: ["--flag"],
+          exitCode: -1,
+          stdout: "",
+          stderr: "",
+        },
+      });
+    },
+  );
+
+  it("names the working directory, which may be what is missing", async () => {
+    await expect(
+      runCommand({ command: "git", cwd: "/no/such/directory" }),
+    ).rejects.toThrow(
+      'Could not start "git" in /no/such/directory: spawn git ENOENT',
+    );
+  });
+
+  it("returns the result of a command that does not read its input", async () => {
+    const result = await runCommand({
+      command: "true",
+      input: "x".repeat(5_000_000),
+    });
+
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("rejects when the output cannot be read", async () => {
+    const child = createMockChild(0, "", "", 20);
+    const readError = new Error("read failed");
+    const runPromise = runCommand({ command: "git" }, { spawn: () => child });
+    (child.stdout as PassThrough).destroy(readError);
+
+    await expect(runPromise).rejects.toBe(readError);
+  });
+
+  it("reports the timeout when the kill is refused", async () => {
+    const listeners = new Map<string, (value: unknown) => void>();
+    const child = {
+      ...createMockChild(0, "", "", 60_000),
+      once: (event: string, listener: (value: unknown) => void) => {
+        listeners.set(event, listener);
+      },
+      kill: () => {
+        listeners.get("error")?.(new Error("kill EPERM"));
+        return false;
+      },
+    } as unknown as SpawnCommandChild;
+
+    await expect(
+      runCommand({ command: "git", timeoutMs: 10 }, { spawn: () => child }),
+    ).rejects.toBeInstanceOf(CommandTimeoutError);
+  });
 });

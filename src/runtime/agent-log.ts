@@ -1,4 +1,6 @@
+import { warnReportingFailure } from "./reporting-warning.js";
 import type { AgentLogEvent } from "./types.js";
+import { writeDiagnostic } from "./write-diagnostic.js";
 
 export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const QUIET_TRANSPORT_THRESHOLD_MS = 2 * 60_000;
@@ -13,7 +15,7 @@ export function emitAgentLog(
     return;
   }
 
-  process.stderr.write(`${JSON.stringify(event)}\n`);
+  writeDiagnostic(process.stderr, `${JSON.stringify(event)}\n`, "Agent log");
 }
 
 export type StdoutActivityTracker = {
@@ -101,10 +103,7 @@ export function createHeartbeatScheduler(
         return;
       }
       logFailureReported = true;
-      const message = error instanceof Error ? error.message : String(error);
-      process.emitWarning(`onLog failed on ${event.type}: ${message}`, {
-        type: "AgentReportingWarning",
-      });
+      warnReportingFailure(`onLog failed on ${event.type}`, error);
     }
   };
 

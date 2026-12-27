@@ -1,5 +1,5 @@
 import { spawn, type SpawnOptions } from "node:child_process";
-import type { Readable, Writable } from "node:stream";
+import { PassThrough, type Readable, type Writable } from "node:stream";
 
 import {
   registerCleanupCallback,
@@ -96,14 +96,19 @@ export function spawnAgentProcess(
     detached: true,
   });
 
-  if (spawned.stdin === null || spawned.stdout === null) {
+  // Without file descriptors, Node creates no streams and reports the reason in
+  // an "error" event. Stand-ins let `ready` reject with it.
+  const neverStarted = spawned.pid === undefined;
+  const stdin = spawned.stdin ?? (neverStarted ? new PassThrough() : null);
+  const stdout = spawned.stdout ?? (neverStarted ? new PassThrough() : null);
+  if (stdin === null || stdout === null) {
     throw new Error("Failed to spawn agent process");
   }
 
   const child: SpawnableChild = {
     pid: spawned.pid,
-    stdin: spawned.stdin,
-    stdout: spawned.stdout,
+    stdin,
+    stdout,
     stderr: spawned.stderr,
     once: spawned.once.bind(spawned),
     on: spawned.on.bind(spawned),
