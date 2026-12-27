@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { Composer, defineStructuredAgent } from "../../src/runtime/index.js";
+import {
+  Composer,
+  defineStructuredAgent,
+  type PermissionPolicy,
+} from "../../src/runtime/index.js";
 import { fixturePath } from "../helpers/fixtures.js";
 
 const ResponseSchema = z.object({
@@ -109,11 +113,23 @@ describe("package events, MCP, permissions, and env", () => {
     {
       announced: "read",
       permission: "allow-once",
-      byKind: { execute: "deny", read: "allow" },
+      byKind: { execute: "deny", read: "allow" } as const,
     },
-  ])(
+  ] satisfies ReadonlyArray<{
+    announced: string | undefined;
+    permission: string;
+    byKind?: PermissionPolicy["byKind"];
+  }>)(
     "applies byKind when the request has no kind and the tool call announced $announced",
-    async ({ announced, permission, byKind }) => {
+    async ({
+      announced,
+      permission,
+      byKind,
+    }: {
+      announced: string | undefined;
+      permission: string;
+      byKind?: PermissionPolicy["byKind"];
+    }) => {
       const kinds: unknown[] = [];
 
       const result = await agent({

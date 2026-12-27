@@ -55,7 +55,9 @@ export function selectPermissionOptionId(
     return allowOnce.optionId;
   }
   if (selectionOptions.allowPermanentGrants === true) {
-    const allowAlways = options.find((option) => option.kind === "allow_always");
+    const allowAlways = options.find(
+      (option) => option.kind === "allow_always",
+    );
     return allowAlways?.optionId ?? null;
   }
   return null;
