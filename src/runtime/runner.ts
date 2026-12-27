@@ -74,9 +74,11 @@ async function submitStructuredPrompt(
   prompt: string,
 ): Promise<StructuredOutputTurn> {
   const textPromise = session.readText();
+  // It can fail while the prompt is still pending. The await below reports it.
+  textPromise.catch(() => undefined);
   try {
     const response = await session.prompt(prompt);
-    const rawText = await textPromise.catch(() => "");
+    const rawText = await textPromise;
     return {
       rawText,
       stopReason: response.stopReason,

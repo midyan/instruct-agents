@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as acp from "@agentclientprotocol/sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -11,6 +12,7 @@ import {
   runStructuredAgent,
 } from "../../src/runtime/index.js";
 import { fixturePath } from "../helpers/fixtures.js";
+import { trackUnhandledRejections } from "../helpers/processes.js";
 
 const definition = {
   cwd: process.cwd(),
@@ -36,6 +38,7 @@ describe("final prompt response", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await rm(rootDir, { recursive: true, force: true });
   });
 
@@ -98,6 +101,26 @@ describe("final prompt response", () => {
     for (const run of [withoutUsage, lifecycle]) {
       const events = await readTranscript(run.runDir);
       expect(events.some((event) => event.type === "usage")).toBe(false);
+    }
+  });
+
+  it("fails the run when the agent's text cannot be read", async () => {
+    const readError = new Error("update queue failed");
+    vi.spyOn(acp.ActiveSession.prototype, "readText").mockRejectedValue(
+      readError,
+    );
+    const rejections = trackUnhandledRejections();
+
+    try {
+      await expect(
+        runStructuredAgent(definition, "task", {
+          ...quiet,
+          process: fixtureProcess("structured-success.mjs"),
+        }),
+      ).rejects.toBe(readError);
+      expect(rejections.unhandled).toEqual([]);
+    } finally {
+      rejections.dispose();
     }
   });
 });
