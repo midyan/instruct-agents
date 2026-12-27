@@ -9,7 +9,7 @@ import {
   createPermissionOutcomeEvent,
   createPermissionRequestEvent,
 } from "./agent-event-helpers.js";
-import type { AgentEvent } from "./agent-events.js";
+import type { AgentEvent, ToolKind } from "./agent-events.js";
 import {
   buildPermissionResponseForDecision,
   DEFAULT_PERMISSION_POLICY,
@@ -96,18 +96,56 @@ function handleSessionUpdate(
   writeTraceUpdate(traceStream, notification);
 }
 
+/**
+ * Remembers the kind each tool call was announced with. Agents may leave it out
+ * of the permission request, and `byKind` rules cannot apply without it.
+ */
+function createToolKindTracker(): {
+  observe: (notification: SessionNotification) => void;
+  fillIn: (params: RequestPermissionRequest) => RequestPermissionRequest;
+} {
+  const kinds = new Map<string, ToolKind>();
+  const keyFor = (sessionId: string, toolCallId: string): string =>
+    JSON.stringify([sessionId, toolCallId]);
+
+  return {
+    observe({ sessionId, update }) {
+      if (
+        update.sessionUpdate !== "tool_call" &&
+        update.sessionUpdate !== "tool_call_update"
+      ) {
+        return;
+      }
+      if (update.kind !== undefined && update.kind !== null) {
+        kinds.set(keyFor(sessionId, update.toolCallId), update.kind);
+      }
+    },
+    fillIn(params) {
+      const { toolCall } = params;
+      if (toolCall.kind !== undefined && toolCall.kind !== null) {
+        return params;
+      }
+      const kind = kinds.get(keyFor(params.sessionId, toolCall.toolCallId));
+      return kind === undefined
+        ? params
+        : { ...params, toolCall: { ...toolCall, kind } };
+    },
+  };
+}
+
 /** Builds the ACP client app with permission and Cursor extension handlers. */
 export function createStructuredAgentClientApp(
   options: StructuredAgentClientOptions,
 ): acp.ClientApp {
   const traceStream = resolveTraceStream(options.trace);
+  const toolKinds = createToolKindTracker();
 
   return acp
     .client({
       name: options.clientInfo.name,
     })
     .onRequest(acp.methods.client.session.requestPermission, (ctx) =>
-      resolvePermissionResponse(ctx.params, options),
+      resolvePermissionResponse(toolKinds.fillIn(ctx.params), options),
     )
     .onRequest(
       CURSOR_ASK_QUESTION_METHOD,
@@ -120,6 +158,7 @@ export function createStructuredAgentClientApp(
       () => buildAcceptedCreatePlanResponse(),
     )
     .onNotification(acp.methods.client.session.update, (ctx) => {
+      toolKinds.observe(ctx.params);
       handleSessionUpdate(ctx.params, options, traceStream);
     });
 }

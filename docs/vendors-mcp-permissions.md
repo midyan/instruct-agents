@@ -17,7 +17,7 @@ Values here reflect manual checks and ACP behavior in automated tests with stand
 
 - **Default:** every `session/requestPermission` prompt is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
 - **Configure per run** with `permissionPolicy` on `run(options)`:
-  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`.
+  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when any kind is set to `"deny"`, and allowed otherwise.
   - `decide`: custom callback receiving the session id and tool call metadata; return `"allow"` or `"deny"`.
 - **Events:** `onEvent` receives `permission_request` and `permission_outcome` entries (allowed, denied, or cancelled).
 - **Cursor-only:** blocking `cursor/ask_question` prompts are skipped and `cursor/create_plan` is auto-accepted so unattended structured runs can finish. That is separate from tool permission prompts.
