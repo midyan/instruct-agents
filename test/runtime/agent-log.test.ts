@@ -216,4 +216,44 @@ describe("createHeartbeatScheduler", () => {
       },
     ]);
   });
+
+  it("warns once and keeps running when onLog throws", () => {
+    const warnings = vi
+      .spyOn(process, "emitWarning")
+      .mockImplementation(() => undefined);
+    const received: string[] = [];
+    let tick: () => void = () => {};
+    const scheduler = createHeartbeatScheduler({
+      startedAt: 1_000,
+      timeoutMs: 600_000,
+      tracker: { stdoutBytes: 1, lastStdoutAt: 1_000, attach: () => () => {} },
+      onLog: (event) => {
+        received.push(event.type);
+        throw new Error("log sink down");
+      },
+      now: () => 1_000 + QUIET_TRANSPORT_THRESHOLD_MS + 1,
+      setIntervalFn: ((handler: () => void) => {
+        tick = handler;
+        return 1 as unknown as ReturnType<typeof setInterval>;
+      }) as typeof setInterval,
+      clearIntervalFn: vi.fn(),
+    });
+
+    scheduler.start();
+
+    expect(() => {
+      tick();
+      tick();
+    }).not.toThrow();
+    expect(received).toEqual([
+      "heartbeat",
+      "no_recent_transport_output",
+      "heartbeat",
+    ]);
+    expect(warnings).toHaveBeenCalledOnce();
+    expect(warnings).toHaveBeenCalledWith(
+      "onLog failed on heartbeat: log sink down",
+      { type: "AgentReportingWarning" },
+    );
+  });
 });

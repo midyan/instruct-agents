@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  getProcessRegistryStateForTests,
   resetProcessRegistryForTests,
   runRegisteredCleanups,
 } from "../../src/runtime/agent-children.js";
@@ -55,6 +56,27 @@ describe("spawnAgentProcess", () => {
     });
 
     await expect(agent.ready).rejects.toBeInstanceOf(AgentSpawnError);
+  });
+
+  it("leaves nothing to clean up after a failed start", async () => {
+    resetProcessRegistryForTests();
+    const killSpy = vi.spyOn(process, "kill").mockReturnValue(true);
+
+    try {
+      const agent = spawnAgentProcess({ command: "/no/such/agent-cli" });
+      await expect(agent.ready).rejects.toBeInstanceOf(AgentSpawnError);
+
+      expect(getProcessRegistryStateForTests()).toMatchObject({
+        trackedProcessGroups: [],
+        cleanupCallbackCount: 0,
+      });
+
+      agent.killImmediately();
+      await agent.dispose();
+      expect(killSpy).not.toHaveBeenCalled();
+    } finally {
+      killSpy.mockRestore();
+    }
   });
 
   it("forwards captured stderr chunks to onStderr", async () => {
