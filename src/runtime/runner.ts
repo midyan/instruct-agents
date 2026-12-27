@@ -1,4 +1,5 @@
 import * as acp from "@agentclientprotocol/sdk";
+import type { SessionNotification } from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 
 import {
@@ -20,8 +21,11 @@ import type { AgentMcpServer } from "./acp-session.js";
 import { createSessionStartedEvent } from "./agent-events.js";
 import type { PermissionPolicy } from "./permission-policy.js";
 import { throwIfAborted } from "./process-timeout.js";
+import { createStructuredAnswerTextTracker } from "./structured-answer-text.js";
 import type { TurnCancellation } from "./turn-cancellation.js";
 import type { AgentEvent, ClientInfo } from "./types.js";
+
+type TurnSessionUpdateObserver = (notification: SessionNotification) => void;
 
 export type AcpSessionOptions = {
   cwd: string;
@@ -138,6 +142,7 @@ async function runStructuredPromptLoop<T>(
     | "cancellation"
   >,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
+  turnSessionUpdate: { current?: TurnSessionUpdateObserver },
 ): Promise<T> {
   const builder = createSessionBuilder(ctx, options);
   return builder.withSession(async (session) => {
@@ -149,14 +154,30 @@ async function runStructuredPromptLoop<T>(
     const { cancellation } = options;
     const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) => {
       throwIfAborted(cancellation?.signal);
-      const turn = submitStructuredPrompt(session, prompt);
-      return cancellation === undefined
-        ? turn
-        : cancellation.trackTurn(turn, () =>
-            ctx.notify(acp.methods.agent.session.cancel, {
-              sessionId: session.sessionId,
-            }),
-          );
+      const tracker = createStructuredAnswerTextTracker();
+      const previousObserver = turnSessionUpdate.current;
+      turnSessionUpdate.current = (notification) => {
+        tracker.observe(notification);
+      };
+
+      try {
+        const turnPromise = (async (): Promise<StructuredOutputTurn> => {
+          const turn = await submitStructuredPrompt(session, prompt);
+          return {
+            ...turn,
+            rawText: tracker.resolveAnswerText(turn.rawText),
+          };
+        })();
+        return cancellation === undefined
+          ? await turnPromise
+          : await cancellation.trackTurn(turnPromise, () =>
+              ctx.notify(acp.methods.agent.session.cancel, {
+                sessionId: session.sessionId,
+              }),
+            );
+      } finally {
+        turnSessionUpdate.current = previousObserver;
+      }
     };
 
     return run(submitPrompt);
@@ -177,10 +198,14 @@ export async function runAcpSession<T>(
   options: AcpSessionOptions,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<T> {
+  const turnSessionUpdate: { current?: TurnSessionUpdateObserver } = {};
   const clientApp = createStructuredAgentClientApp({
     clientInfo: options.clientInfo,
     trace: options.trace,
-    onSessionUpdate: options.onSessionUpdate,
+    onSessionUpdate: (notification) => {
+      options.onSessionUpdate?.(notification);
+      turnSessionUpdate.current?.(notification);
+    },
     permissionPolicy: options.permissionPolicy,
     onAgentEvent: options.onAgentEvent,
     cancelSignal: options.cancellation?.signal,
@@ -203,7 +228,7 @@ export async function runAcpSession<T>(
     });
 
     await authenticateCursorLogin(ctx, initResult);
-    return runStructuredPromptLoop(ctx, options, run);
+    return runStructuredPromptLoop(ctx, options, run, turnSessionUpdate);
   });
 
   try {

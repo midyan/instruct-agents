@@ -122,7 +122,35 @@ describe("createStructuredAgentClientApp", () => {
         }),
     );
 
-    expect(chunks.join("")).toContain('{"ok":true}');
+    expect(chunks.join("")).toContain('trace: {"ok":true}');
+    await agentProcess.dispose();
+  });
+
+  it("does not trace to stderr by default", async () => {
+    const stderrSpy = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+
+    const { agentProcess } = await runAgentSession(
+      {
+        cwd: process.cwd(),
+        clientInfo: { name: "quiet-default-client", version: "0.0.0" },
+        command: process.execPath,
+        args: [fixturePath("structured-success.mjs")],
+      },
+      (submitPrompt) =>
+        enforceStructuredOutput({
+          originalTask: "Return success.",
+          responseSchema: z.object({ ok: z.boolean() }),
+          submitPrompt,
+        }),
+    );
+
+    const agentTraceWrites = stderrSpy.mock.calls.filter((call) =>
+      String(call[0]).includes('{"ok":true}'),
+    );
+    expect(agentTraceWrites).toHaveLength(0);
+    stderrSpy.mockRestore();
     await agentProcess.dispose();
   });
 

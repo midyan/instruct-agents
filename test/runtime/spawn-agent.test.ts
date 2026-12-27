@@ -9,9 +9,15 @@ import {
   resetProcessRegistryForTests,
   runRegisteredCleanups,
 } from "../../src/runtime/agent-children.js";
-import { AgentSpawnError } from "../../src/runtime/errors.js";
+import {
+  AgentAbortedError,
+  AgentSpawnError,
+} from "../../src/runtime/errors.js";
 import { isProcessAlive } from "../../src/runtime/process-group.js";
-import { spawnAgentProcess } from "../../src/runtime/spawn-agent.js";
+import {
+  spawnAgentProcess,
+  type SpawnableChild,
+} from "../../src/runtime/spawn-agent.js";
 
 function createMockChild(pid = 4242) {
   const stdin = new PassThrough();
@@ -56,6 +62,68 @@ describe("spawnAgentProcess", () => {
     });
 
     await expect(agent.ready).rejects.toBeInstanceOf(AgentSpawnError);
+  });
+
+  it("kills the process when dispose runs before the spawn event", async () => {
+    resetProcessRegistryForTests();
+    const killSpy = vi.spyOn(process, "kill").mockReturnValue(true);
+    const child = new EventEmitter() as EventEmitter & {
+      pid: number | undefined;
+      stdin: PassThrough;
+      stdout: PassThrough;
+      stderr: PassThrough;
+    };
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+
+    const agent = spawnAgentProcess(
+      { command: "agent", args: [] },
+      {
+        spawn: (): SpawnableChild => child as unknown as SpawnableChild,
+      },
+    );
+
+    setTimeout(() => {
+      child.pid = 7070;
+      child.emit("spawn");
+    }, 200);
+
+    const readyPromise = agent.ready;
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    void agent.killImmediately();
+
+    await expect(readyPromise).rejects.toBeInstanceOf(AgentAbortedError);
+    expect(killSpy).toHaveBeenCalledWith(-7070, "SIGKILL");
+
+    killSpy.mockRestore();
+  });
+
+  it("leaves nothing to clean up after a failed start with a missing cwd", async () => {
+    resetProcessRegistryForTests();
+    const killSpy = vi.spyOn(process, "kill").mockReturnValue(true);
+
+    try {
+      const agent = spawnAgentProcess({
+        command: process.execPath,
+        args: ["-e", "process.exit(0)"],
+        cwd: "/no/such/working-directory",
+      });
+      await expect(agent.ready).rejects.toBeInstanceOf(AgentSpawnError);
+
+      expect(getProcessRegistryStateForTests()).toMatchObject({
+        trackedProcessGroups: [],
+        cleanupCallbackCount: 0,
+      });
+
+      await runRegisteredCleanups();
+      expect(killSpy).not.toHaveBeenCalled();
+    } finally {
+      killSpy.mockRestore();
+    }
   });
 
   it("leaves nothing to clean up after a failed start", async () => {

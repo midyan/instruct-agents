@@ -139,10 +139,13 @@ export {
   getResponseJsonSchema,
 } from "./enforce-prompts.js";
 export {
+  DEFAULT_MAX_STRUCTURED_RESPONSE_LENGTH,
   collectJsonCandidates,
   extractFirstFenceCandidate,
   parseJsonFromCandidates,
   parseJsonFromResponse,
+  scanBareJsonSubstrings,
+  scanFenceContents,
   sliceJsonArray,
   sliceJsonObject,
   tryParseJson,

@@ -1,6 +1,7 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { setImmediate } from "node:timers/promises";
 
+import { killProcessGroup } from "../runtime/process-group.js";
 import {
   CommandError,
   CommandOutputLimitError,
@@ -33,6 +34,7 @@ export type CommandResult = {
 };
 
 export type SpawnCommandChild = {
+  pid?: number;
   stdout: NodeJS.ReadableStream;
   stderr: NodeJS.ReadableStream;
   stdin: NodeJS.WritableStream;
@@ -175,7 +177,12 @@ async function waitForCommandExit(
         timeoutHandle = setTimeout(() => {
           // Reject first, because a refused kill makes the child emit "error".
           reject(new CommandTimeoutError(timeoutMs));
-          child.kill("SIGKILL");
+          const { pid } = child;
+          if (typeof pid === "number" && pid > 0) {
+            killProcessGroup(pid, "SIGKILL");
+          } else {
+            child.kill("SIGKILL");
+          }
         }, timeoutMs);
       }),
     ]);
@@ -209,6 +216,7 @@ export async function runCommand(
     cwd: options.cwd,
     env: options.env,
     stdio: ["pipe", "pipe", "pipe"],
+    detached: true,
   });
   const startFailure = rejectOnStartFailure(child, options, args);
 
@@ -224,7 +232,12 @@ export async function runCommand(
     options.maxOutputBytes ?? DEFAULT_COMMAND_MAX_OUTPUT_BYTES;
   const outputBudget = createOutputBudget(maxOutputBytes);
   const killForOutputLimit = (): void => {
-    child.kill("SIGKILL");
+    const { pid } = child;
+    if (typeof pid === "number" && pid > 0) {
+      killProcessGroup(pid, "SIGKILL");
+    } else {
+      child.kill("SIGKILL");
+    }
   };
   const output = [
     collectStream(child.stdout, outputBudget, killForOutputLimit),
