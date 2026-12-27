@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { access, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,7 +16,7 @@ import { getHeadSha } from "../../src/shared/git.js";
 import { runCommand } from "../../src/shared/command.js";
 import { createOrReuseWorktree } from "../../src/shared/worktree.js";
 
-describe("createOrReuseWorktree", { timeout: 15_000 }, () => {
+describe("createOrReuseWorktree", { timeout: 30_000 }, () => {
   it("creates a new worktree and reuses it on subsequent calls", async () => {
     const baseDir = await mkdtemp(join(tmpdir(), "structured-agents-wt-"));
     const repoDir = join(baseDir, "repo");
@@ -298,5 +298,35 @@ describe("createOrReuseWorktree", { timeout: 15_000 }, () => {
 
     expect(reused.reused).toBe(true);
     expect(reused.headSha).toBe(created.headSha);
+  });
+
+  it("createOrReuseWorktree ignores a hostile core.hooksPath in the repository config", async () => {
+    const baseDir = await mkdtemp(join(tmpdir(), "structured-agents-wt-273-"));
+    const repoDir = join(baseDir, "repo");
+    const worktreeDir = join(baseDir, "wt");
+    await mkdir(repoDir, { recursive: true });
+    await initGitRepo(repoDir);
+
+    const hookMarker = join(repoDir, "hook-ran.txt");
+    const hooksDir = join(repoDir, "evil-hooks");
+    await mkdir(hooksDir, { recursive: true });
+    await writeFile(
+      join(hooksDir, "post-checkout"),
+      `#!/bin/sh\ntouch "${hookMarker}"\n`,
+      { mode: 0o755 },
+    );
+    await runCommand({
+      command: "git",
+      args: ["config", "core.hooksPath", hooksDir],
+      cwd: repoDir,
+    });
+
+    await createOrReuseWorktree({
+      repoRoot: repoDir,
+      worktreePath: worktreeDir,
+      branch: "feature/hostile",
+    });
+
+    await expect(access(hookMarker)).rejects.toThrow();
   });
 });

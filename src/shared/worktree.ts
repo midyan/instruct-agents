@@ -1,7 +1,7 @@
 import { access, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { runCommand, type CommandDeps } from "./command.js";
+import { type CommandDeps } from "./command.js";
 import {
   InvalidWorktreeRefError,
   WorktreeBranchCommitMismatchError,
@@ -9,6 +9,7 @@ import {
   WorktreeHeadMismatchError,
   WorktreePathConflictError,
 } from "./errors.js";
+import { runGitCommand } from "./git-command.js";
 import { getHeadSha } from "./git.js";
 
 export type WorktreeInfo = {
@@ -85,14 +86,7 @@ async function revParse(
   deps: CommandDeps,
 ): Promise<string> {
   assertValidRef(revision);
-  const result = await runCommand(
-    {
-      command: "git",
-      args: ["rev-parse", revision],
-      cwd: repoRoot,
-    },
-    deps,
-  );
+  const result = await runGitCommand(["rev-parse", revision], repoRoot, deps);
   return result.stdout.trim();
 }
 
@@ -102,12 +96,9 @@ async function branchExists(
   deps: CommandDeps,
 ): Promise<boolean> {
   try {
-    await runCommand(
-      {
-        command: "git",
-        args: ["rev-parse", "--verify", `refs/heads/${branch}`],
-        cwd: repoRoot,
-      },
+    await runGitCommand(
+      ["rev-parse", "--verify", `refs/heads/${branch}`],
+      repoRoot,
       deps,
     );
     return true;
@@ -120,12 +111,9 @@ async function listWorktrees(
   repoRoot: string,
   deps: CommandDeps,
 ): Promise<ParsedWorktree[]> {
-  const result = await runCommand(
-    {
-      command: "git",
-      args: ["worktree", "list", "--porcelain"],
-      cwd: repoRoot,
-    },
+  const result = await runGitCommand(
+    ["worktree", "list", "--porcelain"],
+    repoRoot,
     deps,
   );
 
@@ -238,14 +226,7 @@ export async function createOrReuseWorktree(
     ];
   }
 
-  await runCommand(
-    {
-      command: "git",
-      args: worktreeAddArgs,
-      cwd: options.repoRoot,
-    },
-    deps,
-  );
+  await runGitCommand(worktreeAddArgs, options.repoRoot, deps);
 
   return {
     path: worktreePath,
