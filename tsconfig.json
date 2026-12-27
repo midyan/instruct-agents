@@ -18,5 +18,6 @@
     "examples/**/*.ts",
     "eslint.config.js",
     "prettier.config.js"
-  ]
+  ],
+  "exclude": ["test/runner/file-store-lease-child.ts"]
 }

@@ -1,7 +1,9 @@
-/* eslint-env node */
-import { FileRunStore } from "../../dist/runner/file-store.js";
+import { FileRunStore } from "../../src/runner/file-store.ts";
 
 const [storeRoot, runId] = process.argv.slice(2);
+if (!storeRoot || !runId) {
+  process.exit(2);
+}
 const store = new FileRunStore(storeRoot);
 const lease = await store.lease(runId, 30_000);
 if (!lease) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -382,42 +382,47 @@ describe("FileRunStore same-process lease", () => {
 });
 
 describe("file-store cross-process lease", () => {
-  it.skipIf(!existsSync(join(process.cwd(), "dist/runner/file-store.js")))(
-    "child blocked while parent holds lease",
-    async () => {
-      const { fork } = await import("node:child_process");
-      const { mkdtemp, rm } = await import("node:fs/promises");
-      const { tmpdir } = await import("node:os");
-      const root = await mkdtemp(join(tmpdir(), "ia-store-x-"));
-      const { FileRunStore } = await import("../../src/runner/file-store.js");
-      const store = new FileRunStore(root);
-      const ref: RunRef = {
-        v: 1,
-        runner: "t",
-        runId: "rx",
-        launchKey: "kx",
-        notApplied: [],
-        turns: [{ n: 1, purpose: "task", phase: "saved", ids: {} }],
-      };
-      await store.create(ref, "h");
-      const lease = await store.lease(ref.runId, 30_000);
-      const childPath = join(
-        dirname(fileURLToPath(import.meta.url)),
-        "file-store-lease-child.mjs",
+  it("child blocked while parent holds lease", async () => {
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const root = await mkdtemp(join(tmpdir(), "ia-store-x-"));
+    const { FileRunStore } = await import("../../src/runner/file-store.js");
+    const store = new FileRunStore(root);
+    const ref: RunRef = {
+      v: 1,
+      runner: "t",
+      runId: "rx",
+      launchKey: "kx",
+      notApplied: [],
+      turns: [{ n: 1, purpose: "task", phase: "saved", ids: {} }],
+    };
+    await store.create(ref, "h");
+    const lease = await store.lease(ref.runId, 30_000);
+    const childPath = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "file-store-lease-child.ts",
+    );
+    const out = await new Promise<string>((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        ["--experimental-strip-types", childPath, root, ref.runId],
+        { stdio: ["ignore", "pipe", "pipe"] },
       );
-      const out = await new Promise<string>((resolve, reject) => {
-        const child = fork(childPath, [root, ref.runId], { stdio: "pipe" });
-        let text = "";
-        child.stdout?.on("data", (c) => {
-          text += c.toString();
-        });
-        child.on("exit", (code) =>
-          code === 0 ? resolve(text.trim()) : reject(new Error(text)),
-        );
+      let text = "";
+      child.stdout?.on("data", (c) => {
+        text += c.toString();
       });
-      expect(out).toBe("blocked");
-      await lease!.release();
-      await rm(root, { recursive: true, force: true });
-    },
-  );
+      child.stderr?.on("data", (c) => {
+        text += c.toString();
+      });
+      child.on("exit", (code) =>
+        code === 0
+          ? resolve(text.trim())
+          : reject(new Error(text || `exit ${code}`)),
+      );
+    });
+    expect(out).toBe("blocked");
+    await lease!.release();
+    await rm(root, { recursive: true, force: true });
+  });
 });
