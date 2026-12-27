@@ -54,6 +54,12 @@ function formatErrorMessage(error: unknown): string {
   return String(error);
 }
 
+function warnReportingFailure(action: string, error: unknown): void {
+  process.emitWarning(`${action}: ${formatErrorMessage(error)}`, {
+    type: "AgentReportingWarning",
+  });
+}
+
 /** Creates lifecycle logging, heartbeats, and transcript hooks for one agent run. */
 export async function createAgentRunObservability(
   options: AgentRunObservabilityOptions,
@@ -63,6 +69,15 @@ export async function createAgentRunObservability(
   const tracker = createStdoutActivityTracker();
   let detachStdout: (() => void) | undefined;
   let transcript: AgentTranscriptRecorder | undefined;
+
+  let transcriptWarningEmitted = false;
+  const warnTranscriptFailure = (error: unknown): void => {
+    if (transcriptWarningEmitted) {
+      return;
+    }
+    transcriptWarningEmitted = true;
+    warnReportingFailure("Agent transcript is incomplete", error);
+  };
 
   if (transcriptRun !== undefined) {
     transcript = await openTranscriptAgent(transcriptRun, {
@@ -107,7 +122,9 @@ export async function createAgentRunObservability(
 
   return {
     handleSessionUpdate(notification) {
-      void transcript?.recordSessionUpdate(notification);
+      transcript
+        ?.recordSessionUpdate(notification)
+        .catch(warnTranscriptFailure);
       const event = mapSessionNotificationToAgentEvent(notification);
       if (event !== null) {
         options.runOptions?.onEvent?.(event);
