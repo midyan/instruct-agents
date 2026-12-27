@@ -92,7 +92,7 @@ const review = defineStructuredAgent({
 });
 ```
 
-**Changed from 0.2.2 and earlier**, which always loaded project configuration:
+**Changed from 0.2.4 and earlier**, which always loaded project configuration:
 
 - `.codex/`, `.claude/`, `.mcp.json`, `AGENTS.md` (Codex) and `CLAUDE.md` (Claude) in `cwd` are ignored unless you set `trustProjectConfig: true`.
 - Codex now asks before every shell command, so `onEvent` reports more permission events. Without a policy they are approved, as before.
