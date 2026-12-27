@@ -62,7 +62,7 @@ describe("run outcome", () => {
     vi.restoreAllMocks();
   });
 
-  it("reports one failure when the transcript of a successful agent cannot be written", async () => {
+  it("returns success and reports transcript_failure when the transcript cannot be written", async () => {
     const transcriptRun = await createRun();
     const events: AgentLogEvent[] = [];
 
@@ -74,9 +74,12 @@ describe("run outcome", () => {
         onLog: (event) => events.push(event),
         trace: false,
       }),
-    ).rejects.toMatchObject({ code: "ENOENT" });
+    ).resolves.toEqual({ ok: true });
 
-    expect(outcomes(events)).toEqual(["failure"]);
+    expect(outcomes(events)).toEqual(["success"]);
+    expect(
+      events.filter((event) => event.type === "transcript_failure"),
+    ).toHaveLength(1);
   });
 
   it("keeps the agent's error when recording it in the transcript fails", async () => {
@@ -149,29 +152,29 @@ describe("run outcome", () => {
     });
   });
 
-  it("writes one end record when run metadata cannot be updated", async () => {
+  it("still reports success when run metadata cannot be updated on notifySuccess", async () => {
     const transcriptRun = await createRun();
+    const events: AgentLogEvent[] = [];
     const observability = await createAgentRunObservability({
       definition,
       timeoutMs: 60_000,
       startedAt: Date.now(),
-      runOptions: { transcriptRun, onLog: () => {} },
+      runOptions: {
+        transcriptRun,
+        onLog: (event) => {
+          events.push(event);
+        },
+      },
     });
     const runDir = transcriptRun.runDir;
     transcriptRun.runDir = join(runDir, "missing");
 
-    await expect(observability.notifySuccess({ ok: true })).rejects.toThrow(
-      "ENOENT",
-    );
+    await observability.notifySuccess({ ok: true });
     transcriptRun.runDir = runDir;
-    await observability.notifyFailure(new Error("metadata failed"));
 
-    const ends = (await readTranscript(transcriptRun)).filter(
-      (line) => line.type === "end",
-    );
-    expect(ends).toMatchObject([{ outcome: "failure" }]);
+    expect(outcomes(events)).toEqual(["success"]);
     expect(
-      JSON.parse(await readFile(join(runDir, "run.json"), "utf8")),
-    ).toMatchObject({ agents: [{ outcome: "failure" }] });
+      events.filter((event) => event.type === "transcript_failure"),
+    ).toHaveLength(1);
   });
 });

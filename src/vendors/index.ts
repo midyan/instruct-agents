@@ -71,6 +71,11 @@ export {
   resolveModuleRelativePath,
   resolvePackageBin,
 } from "./resolve-package-bin.js";
+export {
+  CLAUDE_ADAPTER_PACKAGE,
+  CODEX_ADAPTER_PACKAGE,
+  requiredVendorAdapterPackage,
+} from "./vendor-adapters.js";
 export type { ResolvedVendorProcess } from "./types.js";
 export {
   disableHeadlessTitleGeneration,

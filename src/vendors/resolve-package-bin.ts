@@ -2,12 +2,26 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MissingVendorAdapterError } from "../runtime/errors.js";
+
 const requireFromModule = createRequire(import.meta.url);
 
 type PackageBinField = Record<string, string> | string;
 
 function resolvePackageJsonPath(packageName: string): string {
-  return requireFromModule.resolve(`${packageName}/package.json`);
+  try {
+    return requireFromModule.resolve(`${packageName}/package.json`);
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as NodeJS.ErrnoException).code === "MODULE_NOT_FOUND"
+    ) {
+      throw new MissingVendorAdapterError(packageName);
+    }
+    throw error;
+  }
 }
 
 function readPackageBinField(packageName: string): PackageBinField {

@@ -26,5 +26,10 @@ export function resolveAgentProcess(
     return resolveProcessOverride(options.process);
   }
 
-  return resolveVendorProcess(definition);
+  const env =
+    options?.env !== undefined
+      ? { ...process.env, ...options.env }
+      : process.env;
+
+  return resolveVendorProcess(definition, env);
 }
