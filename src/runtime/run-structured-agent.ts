@@ -8,6 +8,7 @@ import { runAcpSession, type AcpSessionOptions } from "./runner.js";
 import { runAgentProcessWithTimeout } from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
 import { mergeAgentSpawnEnv } from "./spawn-env.js";
+import { resolveLaunchGuards } from "../vendors/launch-guards.js";
 import type { z } from "zod";
 
 import type {
@@ -81,12 +82,18 @@ export async function runStructuredAgent<TIn, TOut>(
       options,
       observability.handleSessionUpdate,
     );
-    const process = resolveAgentProcess(definition, options);
+    const vendorProcess = resolveAgentProcess(definition, options);
+    const env = mergeAgentSpawnEnv(vendorProcess.env, options?.env);
+    const guards = resolveLaunchGuards({
+      definition,
+      permissionPolicy: options?.permissionPolicy,
+      env: env ?? process.env,
+    });
     const agentProcess = spawnAgentProcess({
-      command: process.command,
-      args: process.args,
+      command: vendorProcess.command,
+      args: vendorProcess.args,
       cwd: sessionOptions.cwd,
-      env: mergeAgentSpawnEnv(process.env, options?.env),
+      env: guards.env ? { ...(env ?? process.env), ...guards.env } : env,
       captureStderr: sessionOptions.onStderr !== undefined,
       onStderr: sessionOptions.onStderr,
     });
@@ -104,16 +111,23 @@ export async function runStructuredAgent<TIn, TOut>(
       agentProcess,
       timeoutMs,
       () =>
-        runAcpSession(agentProcess, sessionOptions, (submitPrompt) =>
-          enforceStructuredOutput({
-            originalTask: taskPrompt,
-            responseSchema: definition.responseSchema as z.ZodType<TOut>,
-            responseOptions:
-              "responseOptions" in definition
-                ? definition.responseOptions
-                : undefined,
-            submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
-          }),
+        runAcpSession(
+          agentProcess,
+          {
+            ...sessionOptions,
+            sessionMeta: guards.sessionMeta,
+            sessionMode: guards.sessionMode,
+          },
+          (submitPrompt) =>
+            enforceStructuredOutput({
+              originalTask: taskPrompt,
+              responseSchema: definition.responseSchema as z.ZodType<TOut>,
+              responseOptions:
+                "responseOptions" in definition
+                  ? definition.responseOptions
+                  : undefined,
+              submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
+            }),
         ),
       { signal: options?.signal },
     );

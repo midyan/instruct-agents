@@ -27,6 +27,10 @@ export type AcpSessionOptions = {
   permissionPolicy?: PermissionPolicy;
   onAgentEvent?: (event: AgentEvent) => void;
   onSessionStarted?: (sessionId: string) => void;
+  /** `_meta` sent with `session/new`. */
+  sessionMeta?: Record<string, unknown>;
+  /** Mode to switch to when the adapter reports a different starting mode. */
+  sessionMode?: string;
 };
 
 export type RunAgentSessionOptions = AcpSessionOptions & {
@@ -81,11 +85,28 @@ async function submitStructuredPrompt(
 
 function createSessionBuilder(
   ctx: acp.ClientContext,
-  options: Pick<AcpSessionOptions, "cwd" | "mcpServers">,
+  options: Pick<AcpSessionOptions, "cwd" | "mcpServers" | "sessionMeta">,
 ) {
   return ctx.buildSession({
     cwd: options.cwd,
     mcpServers: options.mcpServers ?? [],
+    ...(options.sessionMeta && { _meta: options.sessionMeta }),
+  });
+}
+
+async function applySessionMode(
+  ctx: acp.ClientContext,
+  session: acp.ActiveSession,
+  modeId: string | undefined,
+): Promise<void> {
+  const current = session.modes?.currentModeId;
+  if (modeId === undefined || current === undefined || current === modeId) {
+    return;
+  }
+
+  await ctx.request(acp.methods.agent.session.setMode, {
+    sessionId: session.sessionId,
+    modeId,
   });
 }
 
@@ -93,7 +114,12 @@ async function runStructuredPromptLoop<T>(
   ctx: acp.ClientContext,
   options: Pick<
     AcpSessionOptions,
-    "cwd" | "mcpServers" | "onAgentEvent" | "onSessionStarted"
+    | "cwd"
+    | "mcpServers"
+    | "onAgentEvent"
+    | "onSessionStarted"
+    | "sessionMeta"
+    | "sessionMode"
   >,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<T> {
@@ -102,6 +128,7 @@ async function runStructuredPromptLoop<T>(
     const sessionStarted = createSessionStartedEvent(session.sessionId);
     options.onAgentEvent?.(sessionStarted);
     options.onSessionStarted?.(session.sessionId);
+    await applySessionMode(ctx, session, options.sessionMode);
 
     const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) =>
       submitStructuredPrompt(session, prompt);
