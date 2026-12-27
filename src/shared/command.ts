@@ -1,4 +1,5 @@
 import { spawn, type SpawnOptions } from "node:child_process";
+import { setImmediate } from "node:timers/promises";
 
 import { CommandError, CommandTimeoutError } from "./errors.js";
 
@@ -62,6 +63,9 @@ function writeInput(
   stdin: NodeJS.WritableStream,
   input: string | undefined,
 ): void {
+  // A command may exit without reading its input. Its exit code decides the result.
+  stdin.on("error", () => {});
+
   if (!input) {
     stdin.end();
     return;
@@ -78,48 +82,60 @@ function waitForClose(child: SpawnCommandChild): Promise<number | null> {
   });
 }
 
-function spawnPipedCommand(
-  spawnFn: SpawnCommandFn,
-  command: string,
-  args: string[],
-  options: Pick<RunCommandOptions, "cwd" | "env">,
-): SpawnCommandChild {
-  const spawned = spawnFn(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+function createStartError(
+  options: RunCommandOptions,
+  args: readonly string[],
+  cause: Error,
+): CommandError {
+  const location = options.cwd === undefined ? "" : ` in ${options.cwd}`;
+  const error = new CommandError(
+    `Could not start "${options.command}"${location}: ${cause.message}`,
+    { command: options.command, args, exitCode: -1, stdout: "", stderr: "" },
+  );
+  error.cause = cause;
+  return error;
+}
 
-  if (!spawned.stdin || !spawned.stdout || !spawned.stderr) {
-    throw new Error("Failed to spawn command with piped stdio");
-  }
-
-  return {
-    stdin: spawned.stdin,
-    stdout: spawned.stdout,
-    stderr: spawned.stderr,
-    once: spawned.once.bind(spawned),
-    kill: spawned.kill.bind(spawned),
+/** Rejects if the command cannot start; otherwise it never settles. */
+function rejectOnStartFailure(
+  child: SpawnCommandChild,
+  options: RunCommandOptions,
+  args: readonly string[],
+): Promise<never> {
+  // `SpawnCommandChild` is public and only declares "close".
+  const { once } = child as unknown as {
+    once: (event: "error", listener: (error: unknown) => void) => void;
   };
+
+  return new Promise((_, reject) => {
+    once.call(child, "error", (error) => {
+      // A custom child may call every listener with its exit code.
+      if (error instanceof Error) {
+        reject(createStartError(options, args, error));
+      }
+    });
+  });
 }
 
 async function waitForCommandExit(
+  closed: Promise<number | null>,
   child: SpawnCommandChild,
   timeoutMs?: number,
 ): Promise<number | null> {
   if (!timeoutMs) {
-    return waitForClose(child);
+    return closed;
   }
 
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
   try {
     return await Promise.race([
-      waitForClose(child),
+      closed,
       new Promise<never>((_, reject) => {
         timeoutHandle = setTimeout(() => {
-          child.kill("SIGKILL");
+          // Reject first, because a refused kill makes the child emit "error".
           reject(new CommandTimeoutError(timeoutMs));
+          child.kill("SIGKILL");
         }, timeoutMs);
       }),
     ]);
@@ -149,20 +165,37 @@ export async function runCommand(
 ): Promise<CommandResult> {
   const spawnFn = deps.spawn ?? defaultSpawn;
   const args = options.args ? [...options.args] : [];
-  const child = spawnPipedCommand(spawnFn, options.command, args, options);
+  const child = spawnFn(options.command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const startFailure = rejectOnStartFailure(child, options, args);
+
+  if (!child.stdin || !child.stdout || !child.stderr) {
+    // Node reports the reason on the next tick.
+    await Promise.race([startFailure, setImmediate()]);
+    throw new Error("Failed to spawn command with piped stdio");
+  }
 
   writeInput(child.stdin, options.input);
 
-  const stdoutPromise = collectStream(child.stdout);
-  const stderrPromise = collectStream(child.stderr);
-  const exitCode = await waitForCommandExit(child, options.timeoutMs);
+  const output = [
+    collectStream(child.stdout),
+    collectStream(child.stderr),
+  ] as const;
+  const closed = Promise.race([waitForClose(child), startFailure]);
+  const [exitCode, stdout, stderr] = await Promise.all([
+    waitForCommandExit(closed, child, options.timeoutMs),
+    ...output,
+  ]);
 
   const result: CommandResult = {
     command: options.command,
     args,
     exitCode: exitCode ?? -1,
-    stdout: await stdoutPromise,
-    stderr: await stderrPromise,
+    stdout,
+    stderr,
   };
 
   ensureSuccessfulExit(options, result);

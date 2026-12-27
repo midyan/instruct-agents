@@ -1,5 +1,7 @@
 import type { SessionNotification } from "@agentclientprotocol/sdk";
 
+import { writeDiagnostic } from "./write-diagnostic.js";
+
 /** Resolves the writable stream used for live ACP trace output. */
 export function resolveTraceStream(
   trace: boolean | NodeJS.WritableStream | undefined,
@@ -129,6 +131,6 @@ export function writeTraceUpdate(
 
   const formatted = formatSessionUpdateForTrace(notification);
   if (formatted !== null) {
-    traceStream.write(formatted);
+    writeDiagnostic(traceStream, formatted, "Agent trace");
   }
 }

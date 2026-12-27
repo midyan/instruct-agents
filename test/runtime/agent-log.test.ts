@@ -48,6 +48,7 @@ describe("emitAgentLog", () => {
 
     expect(stderrSpy).toHaveBeenCalledWith(
       expect.stringContaining('"type":"agent_end"'),
+      expect.any(Function),
     );
   });
 });
