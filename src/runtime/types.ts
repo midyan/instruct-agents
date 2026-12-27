@@ -4,6 +4,7 @@ import type { AgentEvent } from "./agent-events.js";
 import type { AgentMcpServer, AgentSessionInfo } from "./acp-session.js";
 import type { JevDecision, JevResponseOptions } from "./jev-response-schema.js";
 import type { PermissionPolicy } from "./permission-policy.js";
+import type { InheritEnvOption } from "./spawn-env.js";
 import type { TranscriptRun } from "./transcript.js";
 
 export type { AgentEvent } from "./agent-events.js";
@@ -107,6 +108,13 @@ export type RunStructuredAgentOptions = {
   mcpServers?: AgentMcpServer[];
   /** Merged into the adapter process environment for this call. */
   env?: Record<string, string>;
+  /**
+   * Host environment inheritance for the adapter subprocess. `true` merges the
+   * full host `process.env`. `false` merges nothing from the host. A string
+   * array merges only those names. When omitted, the host contributes `PATH`,
+   * common locale paths, and the current vendor's credential variables only.
+   */
+  inheritEnv?: InheritEnvOption;
   /**
    * Controls which tool permission requests are approved. Defaults to approve all.
    * Codex runs throw `UnsupportedVendorOptionError` when a policy that can deny

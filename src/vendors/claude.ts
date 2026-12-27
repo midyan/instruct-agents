@@ -24,7 +24,6 @@ export function resolveClaudeProcess(
     command: process.execPath,
     args: [launcherPath, adapterPath],
     env: {
-      ...env,
       [ANTHROPIC_MODEL_ENV]: definition.model,
     },
   };
