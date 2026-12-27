@@ -106,6 +106,11 @@ export type {
 } from "./vendors/define-vendor.js";
 export type { ResolvedVendorProcess } from "./vendors/types.js";
 
+export {
+  BUILTIN_VENDOR_CREDENTIAL_KEYS,
+  type InheritEnvOption,
+  mergeAgentSpawnEnv,
+} from "./runtime/spawn-env.js";
 export { DEFAULT_TIMEOUT_MS } from "./runtime/types.js";
 
 export { DEFAULT_PERMISSION_POLICY } from "./runtime/permission-policy.js";

@@ -113,7 +113,11 @@ export type {
   PermissionPolicy,
   PermissionPolicyContext,
 } from "./permission-policy.js";
-export { mergeAgentSpawnEnv } from "./spawn-env.js";
+export {
+  BUILTIN_VENDOR_CREDENTIAL_KEYS,
+  mergeAgentSpawnEnv,
+} from "./spawn-env.js";
+export type { InheritEnvOption, MergeAgentSpawnEnvInput } from "./spawn-env.js";
 export {
   CLEANUP_MARGIN_MS,
   computeEffectiveTimeoutMs,

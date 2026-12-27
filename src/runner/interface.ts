@@ -277,6 +277,7 @@ export type RunRequest = {
     RunStructuredAgentOptions,
     | "process"
     | "env"
+    | "inheritEnv"
     | "clientInfo"
     | "onStderr"
     | "onAgentStarted"

@@ -72,7 +72,6 @@ export function resolveCodexProcess(
     command: resolvePackageBin("@agentclientprotocol/codex-acp", "codex-acp"),
     args: [],
     env: {
-      ...env,
       [CODEX_CONFIG_ENV]: mergeCodexConfig(definition, env),
     },
   };

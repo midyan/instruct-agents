@@ -66,11 +66,16 @@ function hostForDefinition<TIn, TOut>(
     const vendorProcess = resolveAgentProcess(definition, {
       ...(request.local as object),
     });
-    const env = mergeAgentSpawnEnv(vendorProcess.env, request.local?.env);
+    const env = mergeAgentSpawnEnv({
+      vendorId: definition.vendor,
+      vendorProcess,
+      callEnv: request.local?.env,
+      inheritEnv: request.local?.inheritEnv,
+    });
     const guards = resolveLaunchGuards({
       definition,
       permissionPolicy: request.permissionPolicy,
-      env: env ?? process.env,
+      env: env ?? {},
     });
     const lines: PromptState["lines"] = [];
     const replies = new Map<

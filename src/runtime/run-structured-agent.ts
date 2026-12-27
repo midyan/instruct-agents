@@ -100,20 +100,25 @@ export async function runStructuredAgent<TIn, TOut>(
       observability.handleSessionUpdate,
     );
     const vendorProcess = resolveAgentProcess(definition, options);
-    const env = mergeAgentSpawnEnv(vendorProcess.env, options?.env);
+    const env = mergeAgentSpawnEnv({
+      vendorId: definition.vendor,
+      vendorProcess,
+      callEnv: options?.env,
+      inheritEnv: options?.inheritEnv,
+    });
     const guards =
       options?.process === undefined
         ? resolveLaunchGuards({
             definition,
             permissionPolicy: options?.permissionPolicy,
-            env: env ?? process.env,
+            env: env ?? {},
           })
         : {};
     const agentProcess = spawnAgentProcess({
       command: vendorProcess.command,
       args: [...(guards.argsPrefix ?? []), ...vendorProcess.args],
       cwd: sessionOptions.cwd,
-      env: guards.env ? { ...(env ?? process.env), ...guards.env } : env,
+      env: guards.env ? { ...env, ...guards.env } : env,
       captureStderr: sessionOptions.onStderr !== undefined,
       onStderr: sessionOptions.onStderr,
     });

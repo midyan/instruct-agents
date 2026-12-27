@@ -92,7 +92,6 @@ export function resolveJevProcess(
     command: process.execPath,
     args: [shimPath],
     env: {
-      ...env,
       [JEV_MODEL_ENV]: definition.model,
       [JEV_SESSION_CONFIG_ENV]: mergeJevSessionConfig(definition, env),
       ...(env[JEV_API_KEY_ENV] !== undefined

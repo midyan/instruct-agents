@@ -82,7 +82,10 @@ Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related 
 - **`onSessionStarted`** — `{ sessionId }` as soon as the ACP session is created.
 - **`mcpServers`** — MCP server definitions passed to `session/new` for this run ([ACP shapes](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers)).
 - **`permissionPolicy`** — approve or deny tool permission requests by `ToolKind` or a custom `decide` callback. **Default: approve everything** with the vendor's allow-once option. A Codex run throws `UnsupportedVendorOptionError` if its settings would skip a policy that can deny.
-- **`env`** — extra environment variables for the vendor adapter process on this call.
+- **`env`** — extra environment variables merged into the adapter process for this call.
+- **`inheritEnv`** — how much of the host `process.env` is inherited: `true` (everything), `false` (nothing), or an array of variable names. When omitted, the adapter receives `PATH`, common locale paths, and the current vendor's credential variables only (not other vendors' keys or unrelated host secrets).
+
+Custom vendors can mark `envIsComplete: true` on `resolveProcess` so only the returned `env` (plus per-call `env`) is used.
 
 See [`docs/vendors-mcp-permissions.md`](https://github.com/midyan/instruct-agents/blob/development/docs/vendors-mcp-permissions.md) for which actions reach the policy with each vendor.
 

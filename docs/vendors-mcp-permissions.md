@@ -87,7 +87,7 @@ Servers you pass here are **added to the ones in your user-level vendor configur
 
 ## Environment per call
 
-Pass `env: { KEY: "value" }` on the run options. Values are merged into the adapter process environment for that call (on top of the current process environment and any vendor-specific env, such as `ANTHROPIC_MODEL` for Claude).
+Pass `env: { KEY: "value" }` on the run options. Values are merged into the adapter process for that call. By default the host contributes `PATH`, locale paths, and the current vendor's credential variables only — not the full host environment. Pass `inheritEnv: true` to merge all of `process.env`, `inheritEnv: false` for no host variables, or `inheritEnv: ["NAME"]` for a named subset. Vendor adapters still receive their own env from `resolveProcess` (for example `ANTHROPIC_MODEL` for Claude).
 
 ## Structured events and session id
 
