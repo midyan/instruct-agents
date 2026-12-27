@@ -13,6 +13,7 @@ export default tseslint.config(
       "**/map-decision.mjs",
       "**/shim-security.mjs",
       "test/runner/file-store-lease-child.ts",
+      "scripts/ci/**",
     ],
   },
   eslint.configs.recommended,
