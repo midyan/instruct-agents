@@ -8,14 +8,14 @@ Canonical research doc `docs/remote-agent-runners.md` §7 (Project store, not ve
 
 ## Gate summary
 
-| §7 measure | Pass mark | Live result |
-| --- | --- | --- |
-| Log window | ≥ 3 h from run start | **PASS** — whole log served to 4.1 h after start; late attaches 0 missing |
-| Arguments and output | 64 KB whole, 10 of 10 per side | **FAIL** — 0 wholes at ≥ 64 KB on output; arguments 0 wholes, losses on large MCP/shell args |
-| Failure discrimination | All 4 kinds vs success | **FAIL** — failed command, failed MCP, refused: **PASS**; shell **timeout** reported as **success** (background) |
-| Forced disconnects | 20 cuts, 0 missing vs hook | **PASS** — 20 cuts, no missing calls |
-| `Task` subagent | Readable by subagent agent id | **FAIL** — subagent stream empty by id; steps visible only on parent |
-| Harmless secret | Arrives or API refuses | **PASS** — arrived (sizes + main probes) |
+| §7 measure             | Pass mark                      | Live result                                                                                                      |
+| ---------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Log window             | ≥ 3 h from run start           | **PASS** — whole log served to 4.1 h after start; late attaches 0 missing                                        |
+| Arguments and output   | 64 KB whole, 10 of 10 per side | **FAIL** — 0 wholes at ≥ 64 KB on output; arguments 0 wholes, losses on large MCP/shell args                     |
+| Failure discrimination | All 4 kinds vs success         | **FAIL** — failed command, failed MCP, refused: **PASS**; shell **timeout** reported as **success** (background) |
+| Forced disconnects     | 20 cuts, 0 missing vs hook     | **PASS** — 20 cuts, no missing calls                                                                             |
+| `Task` subagent        | Readable by subagent agent id  | **FAIL** — subagent stream empty by id; steps visible only on parent                                             |
+| Harmless secret        | Arrives or API refuses         | **PASS** — arrived (sizes + main probes)                                                                         |
 
 ## Verdict: **Cursor-first with limitations**
 
