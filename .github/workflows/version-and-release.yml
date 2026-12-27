@@ -1,11 +1,8 @@
 name: Version and release
 
-# After CI succeeds on a push to main, bump patch version, commit to main,
-# then tag + GitHub Release and publish to npm. Tag pushes created with the default
-# GITHUB_TOKEN do not trigger other workflows (see GitHub docs: "Events triggered by
-# the GITHUB_TOKEN"), so publish.yml would never run for these releases — npm publish
-# runs here after gh release create. publish.yml remains for tag pushes from non-Actions
-# sources and workflow_dispatch retries.
+# After CI succeeds on a push to main: bump patch, verify + pack, publish to npm
+# (trusted publishing / OIDC), then tag + GitHub Release. GITHUB_TOKEN tag pushes
+# do not re-trigger workflows; publish.yml covers manual tag retries.
 
 on:
   workflow_run:
@@ -17,15 +14,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bump-and-release:
+  release-gate:
     if: |
       github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      contents: read
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+      ci_head_sha: ${{ steps.gate.outputs.ci_head_sha }}
     steps:
       - name: Skip if bump commit ([skip ci])
         id: gate
@@ -34,6 +34,7 @@ jobs:
         run: |
           REPO="${{ github.repository }}"
           HEAD_SHA="${{ github.event.workflow_run.head_sha }}"
+          echo "ci_head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           MSG="$(gh api "repos/${REPO}/commits/${HEAD_SHA}" --jq '.commit.message')"
           if printf '%s' "$MSG" | grep -Fq '[skip ci]'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -42,61 +43,161 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+  bump:
+    needs: release-gate
+    if: needs.release-gate.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_sha: ${{ steps.bump.outputs.release_sha }}
+      version: ${{ steps.bump.outputs.version }}
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: steps.gate.outputs.skip != 'true'
         with:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        if: steps.gate.outputs.skip != 'true'
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
           cache: npm
 
-      - name: Bump version, commit, push, create release
-        if: steps.gate.outputs.skip != 'true'
+      - name: Bump version and push to main
+        id: bump
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ needs.release-gate.outputs.ci_head_sha }}
         run: |
           set -euo pipefail
-
-          HEAD_SHA="${{ github.event.workflow_run.head_sha }}"
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
-
           if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
-            echo "Skip: main advanced past CI head (${HEAD_SHA:0:7}); another commit landed."
+            echo "Skip: main advanced past CI head (${HEAD_SHA:0:7})."
+            echo "release_sha=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
           npm version patch --no-git-tag-version
           NEW_VER="$(node -p "require('./package.json').version")"
-
           git add package.json package-lock.json
           git commit -m "chore(release): bump version to ${NEW_VER} [skip ci]"
-
           git push origin main
+          RELEASE_SHA="$(git rev-parse HEAD)"
+          echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$NEW_VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v${NEW_VER}" >> "$GITHUB_OUTPUT"
 
-          TAG="v${NEW_VER}"
+  build:
+    needs: bump
+    if: needs.bump.outputs.release_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.bump.outputs.release_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Verify
+        run: npm run verify
+
+      - name: Production subgraph audit
+        run: npm run security:audit:prod
+
+      - name: Consumer install audit
+        run: npm run security:audit:consumer
+
+      - name: Pack release tarball
+        id: pack
+        run: |
+          set -euo pipefail
+          TGZ="$(npm pack --ignore-scripts | tail -n1)"
+          sha512sum "$TGZ" | tee pack.sha512
+          echo "tgz=$TGZ" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: npm-package-${{ needs.bump.outputs.version }}
+          path: |
+            *.tgz
+            pack.sha512
+          retention-days: 7
+
+  publish:
+    needs: [bump, build]
+    if: needs.bump.outputs.release_sha != ''
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.bump.outputs.release_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@019afd89941325a409e192631fba073b630f7e9 # v4.1.9
+        with:
+          name: npm-package-${{ needs.bump.outputs.version }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Publish tarball to npm (trusted publishing)
+        run: |
+          set -euo pipefail
+          TGZ="$(ls -1 ./*.tgz | head -n1)"
+          echo "Publishing $TGZ (from build artifact)"
+          cat pack.sha512
+          npm publish "$TGZ" --provenance --access public --ignore-scripts
+
+  github-release:
+    needs: [bump, publish]
+    if: needs.bump.outputs.release_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.bump.outputs.release_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Create tag and GitHub Release (after npm publish)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.bump.outputs.tag }}
+        run: |
+          set -euo pipefail
           git fetch --tags origin
           if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists; skipping gh release create."
-            exit 0
+            if npm view "@yannunes/instruct-agents@${{ needs.bump.outputs.version }}" version 2>/dev/null; then
+              echo "Tag and npm version already exist; nothing to do."
+              exit 0
+            fi
+            echo "::error::Tag $TAG exists but npm lacks the version. Re-run Publish to npm workflow with tag=$TAG."
+            exit 1
           fi
-
-          gh release create "$TAG" --generate-notes --title "$TAG" --target "$(git rev-parse HEAD)"
-
-          # --ignore-scripts while NPM_TOKEN is present; see docs/dependency-security.md
-          npm ci --ignore-scripts
-          npm run verify
-          npm run security:audit:prod
-          npm whoami --registry=https://registry.npmjs.org
-          npm publish --access public --ignore-scripts
+          gh release create "$TAG" --generate-notes --title "$TAG" --target "${{ needs.bump.outputs.release_sha }}"

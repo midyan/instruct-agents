@@ -81,11 +81,12 @@ Without alerts + security updates enabled at the org level, this repo still gets
 ## CI install rules
 
 1. **Workflows must use `npm ci` only** — never `npm install` (avoids lockfile drift and surprising resolution).
-2. Prefer **`npm ci --ignore-scripts`** on CI jobs so compromised `postinstall` scripts cannot run while `GITHUB_TOKEN` / `NPM_TOKEN` are present.
-3. Lifecycle scripts currently required by the lockfile: **`esbuild`** (binary fetch) and **`fsevents`** (optional, macOS). On GitHub-hosted Ubuntu runners, platform optional packages (`@esbuild/linux-*`) install without running those scripts, so lint / typecheck / test / build / publish jobs use `--ignore-scripts`.
-4. If a future dependency **requires** install scripts on Linux CI:
+2. Prefer **`npm ci --ignore-scripts`** on CI jobs so compromised `postinstall` scripts cannot run while `GITHUB_TOKEN` is present.
+3. Lifecycle scripts currently required by the lockfile: **`esbuild`** (binary fetch) and **`fsevents`** (optional, macOS). On GitHub-hosted Ubuntu runners, platform optional packages (`@esbuild/linux-*`) install without running those scripts, so lint / typecheck / test / build jobs use `--ignore-scripts`.
+4. **Release is two jobs:** `build` installs, runs `verify`, lockfile audits, consumer install audit, and `npm pack`, then uploads the tarball. `publish` (GitHub Environment `npm-publish`, OIDC / trusted publishing) downloads that artifact and runs **only** `npm publish <tarball> --provenance --ignore-scripts`. No repo scripts, `npx`, or dev dependencies run while `id-token: write` is granted.
+5. If a future dependency **requires** install scripts on Linux CI:
    - Document the package and script here.
-   - Use full `npm ci` only in jobs with **minimal `permissions:`** and **no publish secrets** (`NPM_TOKEN` / `NODE_AUTH_TOKEN` unset), **or** justify an exception in this file.
+   - Use full `npm ci` only in jobs with **minimal `permissions:`** and **no publish OIDC / registry auth**, **or** justify an exception in this file.
 
 ## Vulnerability gate (CI)
 
@@ -106,13 +107,13 @@ npm run security:audit:prod   # optional
 
 ## Secrets reachable from CI (threat model)
 
-| Secret / token                      | Where                                    | Capabilities if stolen                                                                                                                                     |
-| ----------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`GITHUB_TOKEN`** (default)        | All workflows (job token)                | Scoped by job `permissions:`. PR CI is **`contents: read` only**. `version-and-release.yml` uses **`contents: write`** (commit bump, tag, GitHub Release). |
-| **`NPM_TOKEN`** → `NODE_AUTH_TOKEN` | `publish.yml`, `version-and-release.yml` | Publish / maintain `@yannunes/instruct-agents` on the npm registry. **Never** expose to PR jobs from forks.                                                |
-| **No other repo secrets**           | —                                        | No cloud keys, signing keys, or extra PATs are referenced by workflows today.                                                                              |
+| Secret / token                    | Where                                                        | Capabilities if stolen                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`GITHUB_TOKEN`** (default)      | All workflows (job token)                                    | Scoped by job `permissions:`. PR CI is **`contents: read` only**. `version-and-release.yml` uses **`contents: write`** only on `bump` and `github-release` jobs (no npm OIDC there).                  |
+| **npm OIDC (trusted publishing)** | `publish` job in `publish.yml` and `version-and-release.yml` | Publishes `@yannunes/instruct-agents` via the `npm-publish` environment. **Not** available to fork PR workflows. Legacy `NPM_TOKEN` must be removed after [setup](./npm-trusted-publishing-setup.md). |
+| **No other repo secrets**         | —                                                            | No cloud keys, signing keys, or extra PATs are referenced by workflows today.                                                                                                                         |
 
-Hardening tied to these secrets: SHA-pinned actions, `npm ci --ignore-scripts`, minimal `permissions:`, and audit gates before merge/publish.
+Hardening: split build/publish jobs, `audit-ci` from the lockfile (not `npx`), `npm run security:workflows` in CI, SHA-pinned actions, `persist-credentials: false` on build checkouts, fork guards on `workflow_run`, tag/GitHub Release only after npm publish succeeds.
 
 ## Baseline inventory (direct dependencies)
 
@@ -129,7 +130,7 @@ Snapshot date: **2026-12-26**. Resolved versions come from the committed lockfil
 
 **ACP / zod overlap:** the library depends on `zod` directly (public API) and also gets it through `@agentclientprotocol/*`. The lockfile dedupes to a single `zod@4.6.7` (≥ 4.6.6, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) and a single `@agentclientprotocol/sdk@2.15.0`, the exact version `claude-agent-acp@0.118.1` pins.
 
-**Consumer tree:** `.npmrc` sets `legacy-peer-deps=true`, so this lockfile and the CI audits omit the peer dependencies of `@anthropic-ai/claude-agent-sdk` (`@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`) that npm installs for consumers by default. To audit what consumers get, install the packed tarball in an empty project and run `npm audit` there.
+**Consumer tree:** `.npmrc` sets `legacy-peer-deps=true` for contributor installs. CI runs **`npm run security:audit:consumer`**, which packs the built package, installs it in a clean directory with default npm peer resolution (no `legacy-peer-deps`), asserts `@anthropic-ai/sdk` and `@modelcontextprotocol/sdk` are present, and gates on `audit-ci` against that lockfile.
 
 ### `devDependencies` (CI / contributors)
 

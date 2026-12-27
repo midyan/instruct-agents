@@ -1,10 +1,8 @@
 name: Publish to npm
 
-# Publishes the package at the given tag to https://registry.npmjs.org using the
-# repository secret NPM_TOKEN (granular access token with publish permission).
-# Automated releases from version-and-release.yml publish there in the same job
-# (GITHUB_TOKEN tag pushes do not trigger this workflow); this file covers human
-# tag pushes and workflow_dispatch retries.
+# Trusted publishing (OIDC) for @yannunes/instruct-agents. Requires the npm-publish
+# GitHub Environment (main + v* tags). Automated releases run in version-and-release.yml;
+# this workflow handles tag pushes and workflow_dispatch retries after a failed publish.
 
 on:
   push:
@@ -22,41 +20,78 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # npm + actions/setup-node expect NODE_AUTH_TOKEN; bind it once from repo secrets.
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     permissions:
       contents: read
+    outputs:
+      tgz_name: ${{ steps.pack.outputs.tgz_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-          # workflow_dispatch: github.ref points at the default branch, not the tag — use the input.
+          persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
           cache: npm
 
+      - name: Validate publish ref
+        run: node scripts/ci/assert-npm-publish-ref.mjs --ref "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}"
+
       - name: Install dependencies
-        # --ignore-scripts: avoid lifecycle scripts while NPM_TOKEN is present.
-        # See docs/dependency-security.md (esbuild optional platform packages cover Linux CI).
         run: npm ci --ignore-scripts
 
-      # prepublishOnly runs verify; explicit step documents the contract in CI logs.
       - name: Verify
         run: npm run verify
 
-      - name: Production subgraph audit (pre-publish)
+      - name: Production subgraph audit
         run: npm run security:audit:prod
 
-      - name: Verify npm authentication
-        run: npm whoami --registry=https://registry.npmjs.org
+      - name: Consumer install audit
+        run: npm run security:audit:consumer
 
-      - name: Publish to npm
-        run: npm publish --access public --ignore-scripts
+      - name: Pack release tarball
+        id: pack
+        run: |
+          set -euo pipefail
+          TGZ="$(npm pack --ignore-scripts | tail -n1)"
+          sha512sum "$TGZ" | tee pack.sha512
+          echo "tgz_name=$TGZ" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: npm-package
+          path: |
+            *.tgz
+            pack.sha512
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@019afd89941325a409e192631fba073b630f7e9 # v4.1.9
+        with:
+          name: npm-package
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Publish tarball to npm (trusted publishing)
+        run: |
+          set -euo pipefail
+          TGZ="$(ls -1 ./*.tgz | head -n1)"
+          echo "Publishing $TGZ"
+          cat pack.sha512
+          npm publish "$TGZ" --provenance --access public --ignore-scripts
