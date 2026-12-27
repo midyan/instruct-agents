@@ -105,7 +105,8 @@ The option has no effect on Cursor, which keeps its own list of trusted folders.
 
 - Pass `signal` with an `AbortController`'s signal to stop the agent adapter and any child processes it started. On an abort or timeout the agent is first asked to cancel its turn (`session/cancel`), then killed after at most one second.
 - Use `onAgentStarted` to receive the adapter `pid` and process-group id as soon as spawn succeeds.
-- Import `shutdownAllProcessGroups()` to stop every agent process group the package is tracking, for example when your host shuts down. The package also installs `installProcessSignalHandlers()` on import so `SIGINT` / `SIGTERM` trigger the same cleanup when not running under Vitest.
+- Import `shutdownAllProcessGroups()` to stop every agent process group the package is tracking, for example when your host shuts down. The package also installs `installProcessSignalHandlers()` on import so `SIGHUP`, `SIGINT` and `SIGTERM` trigger the same cleanup when not running under Vitest.
+- Abort, timeout, and those signals stop processes that stay in the agent's original process group. A child that detaches into its own session (for example with `setsid`) is not tracked and is not stopped by this package.
 
 Catchable errors for failed runs include `TurnTimeoutError`, `AgentSpawnError` (missing CLI or spawn failure), `AgentAbortedError`, and `AgentConnectionError` when the adapter exits before the turn completes.
 

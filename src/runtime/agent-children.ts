@@ -66,7 +66,13 @@ export async function shutdownAllProcessGroups(options?: {
 }
 
 export function getHostSignalExitCode(signal: NodeJS.Signals): number {
-  return signal === "SIGINT" ? 130 : 143;
+  if (signal === "SIGINT") {
+    return 130;
+  }
+  if (signal === "SIGHUP") {
+    return 129;
+  }
+  return 143;
 }
 
 export async function handleHostSignal(signal: NodeJS.Signals): Promise<void> {
@@ -112,6 +118,11 @@ export function installProcessSignalHandlers(): void {
   process.on("SIGTERM", () => {
     forceShutdown = shutdownInitiated;
     void handleHostSignal("SIGTERM");
+  });
+
+  process.on("SIGHUP", () => {
+    forceShutdown = shutdownInitiated;
+    void handleHostSignal("SIGHUP");
   });
 }
 

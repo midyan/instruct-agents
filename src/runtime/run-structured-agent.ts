@@ -1,6 +1,9 @@
 import { assertExclusiveSchemaFields } from "./agent-definition-guards.js";
 import { enforceStructuredOutput } from "./enforce.js";
-import { OverallRuntimeBudgetExhaustedError } from "./errors.js";
+import {
+  AgentAbortedError,
+  OverallRuntimeBudgetExhaustedError,
+} from "./errors.js";
 import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
 import { guardCallbacks } from "./guard-callbacks.js";
 import { resolveAgentProcess } from "./resolve-agent-process.js";
@@ -112,46 +115,68 @@ export async function runStructuredAgent<TIn, TOut>(
       onStderr: sessionOptions.onStderr,
     });
 
-    await agentProcess.ready;
+    const signal = options?.signal;
+    let enteredRun = false;
+    const onAbortWhileStarting = (): void => {
+      void agentProcess.killImmediately();
+    };
+    signal?.addEventListener("abort", onAbortWhileStarting);
 
     try {
-      options?.onAgentStarted?.({
-        pid: agentProcess.pid,
-        pgid: agentProcess.pgid,
-      });
-      observability.attachToProcess(agentProcess.stdout);
+      await agentProcess.ready;
+      throwIfAborted(signal);
+
+      try {
+        options?.onAgentStarted?.({
+          pid: agentProcess.pid,
+          pgid: agentProcess.pgid,
+        });
+        observability.attachToProcess(agentProcess.stdout);
+      } catch (error) {
+        await agentProcess.dispose();
+        throw error;
+      }
+
+      enteredRun = true;
+      signal?.removeEventListener("abort", onAbortWhileStarting);
+      const result = await runAgentProcessWithTimeout(
+        agentProcess,
+        timeoutMs,
+        () =>
+          runAcpSession(
+            agentProcess,
+            {
+              ...sessionOptions,
+              sessionMeta: guards.sessionMeta,
+              sessionMode: guards.sessionMode,
+            },
+            (submitPrompt) =>
+              enforceStructuredOutput({
+                originalTask: taskPrompt,
+                responseSchema: definition.responseSchema as z.ZodType<TOut>,
+                responseOptions:
+                  "responseOptions" in definition
+                    ? definition.responseOptions
+                    : undefined,
+                submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
+              }),
+          ),
+        { signal, cancelTurn: cancellation.cancel },
+      );
+
+      await observability.notifySuccess(result);
+      return result as TOut;
     } catch (error) {
-      await agentProcess.dispose();
+      if (!enteredRun) {
+        await agentProcess.dispose();
+        if (signal?.aborted) {
+          throw new AgentAbortedError();
+        }
+      }
       throw error;
+    } finally {
+      signal?.removeEventListener("abort", onAbortWhileStarting);
     }
-
-    const result = await runAgentProcessWithTimeout(
-      agentProcess,
-      timeoutMs,
-      () =>
-        runAcpSession(
-          agentProcess,
-          {
-            ...sessionOptions,
-            sessionMeta: guards.sessionMeta,
-            sessionMode: guards.sessionMode,
-          },
-          (submitPrompt) =>
-            enforceStructuredOutput({
-              originalTask: taskPrompt,
-              responseSchema: definition.responseSchema as z.ZodType<TOut>,
-              responseOptions:
-                "responseOptions" in definition
-                  ? definition.responseOptions
-                  : undefined,
-              submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
-            }),
-        ),
-      { signal: options?.signal, cancelTurn: cancellation.cancel },
-    );
-
-    await observability.notifySuccess(result);
-    return result as TOut;
   } catch (error) {
     await observability.notifyFailure(error);
     throw error;

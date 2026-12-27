@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 
 import { describe, expect, it, vi } from "vitest";
@@ -9,6 +12,7 @@ import {
   type SpawnCommandFn,
 } from "../../src/shared/command.js";
 import { CommandError, CommandTimeoutError } from "../../src/shared/errors.js";
+import { processExits } from "../helpers/processes.js";
 
 function createMockChild(
   exitCode: number | null,
@@ -132,6 +136,27 @@ describe("runCommand", () => {
     await expect(
       runCommand({ command: "git", args: ["status"] }, { spawn }),
     ).rejects.toThrow("Failed to spawn command with piped stdio");
+  });
+
+  it("kills background children in the command process group on timeout", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "run-command-timeout-"));
+    const marker = join(dir, "bg.pid");
+
+    try {
+      await expect(
+        runCommand({
+          command: "sh",
+          args: ["-c", `sleep 77 & echo $! > '${marker}'; wait`],
+          timeoutMs: 300,
+        }),
+      ).rejects.toBeInstanceOf(CommandTimeoutError);
+
+      const bgPid = Number(await readFile(marker, "utf8"));
+      expect(bgPid).toBeGreaterThan(0);
+      expect(await processExits(bgPid, 3_000)).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("rejects with CommandTimeoutError and kills the process", async () => {
