@@ -18,6 +18,8 @@ import {
 import type { AgentMcpServer } from "./acp-session.js";
 import { createSessionStartedEvent } from "./agent-events.js";
 import type { PermissionPolicy } from "./permission-policy.js";
+import { throwIfAborted } from "./process-timeout.js";
+import type { TurnCancellation } from "./turn-cancellation.js";
 import type { AgentEvent, ClientInfo } from "./types.js";
 
 export type AcpSessionOptions = {
@@ -30,6 +32,7 @@ export type AcpSessionOptions = {
   permissionPolicy?: PermissionPolicy;
   onAgentEvent?: (event: AgentEvent) => void;
   onSessionStarted?: (sessionId: string) => void;
+  cancellation?: TurnCancellation;
 };
 
 export type RunAgentSessionOptions = AcpSessionOptions & {
@@ -104,7 +107,7 @@ async function runStructuredPromptLoop<T>(
   ctx: acp.ClientContext,
   options: Pick<
     AcpSessionOptions,
-    "cwd" | "mcpServers" | "onAgentEvent" | "onSessionStarted"
+    "cwd" | "mcpServers" | "onAgentEvent" | "onSessionStarted" | "cancellation"
   >,
   run: (submitPrompt: SubmitStructuredOutputPrompt) => Promise<T>,
 ): Promise<T> {
@@ -114,8 +117,18 @@ async function runStructuredPromptLoop<T>(
     options.onAgentEvent?.(sessionStarted);
     options.onSessionStarted?.(session.sessionId);
 
-    const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) =>
-      submitStructuredPrompt(session, prompt);
+    const { cancellation } = options;
+    const submitPrompt: SubmitStructuredOutputPrompt = async (prompt) => {
+      throwIfAborted(cancellation?.signal);
+      const turn = submitStructuredPrompt(session, prompt);
+      return cancellation === undefined
+        ? turn
+        : cancellation.trackTurn(turn, () =>
+            ctx.notify(acp.methods.agent.session.cancel, {
+              sessionId: session.sessionId,
+            }),
+          );
+    };
 
     return run(submitPrompt);
   });
@@ -133,6 +146,7 @@ export async function runAcpSession<T>(
     onSessionUpdate: options.onSessionUpdate,
     permissionPolicy: options.permissionPolicy,
     onAgentEvent: options.onAgentEvent,
+    cancelSignal: options.cancellation?.signal,
   });
   const stream = createAcpStream(agentProcess);
 

@@ -15,6 +15,7 @@ import {
   DEFAULT_PERMISSION_POLICY,
   resolvePermissionDecision,
   resolvePermissionDecisionSync,
+  type PermissionDecision,
   type PermissionPolicy,
 } from "./permission-policy.js";
 import { resolveTraceStream, writeTraceUpdate } from "./trace.js";
@@ -32,6 +33,8 @@ export type StructuredAgentClientOptions = {
   onSessionUpdate?: (notification: SessionNotification) => void;
   permissionPolicy?: PermissionPolicy;
   onAgentEvent?: (event: AgentEvent) => void;
+  /** Once aborted, every permission request is answered with `cancelled`. */
+  cancelSignal?: AbortSignal;
 };
 
 /**
@@ -55,17 +58,53 @@ export function buildPermissionResponse(
   return buildPermissionResponseForDecision(params, decision).response;
 }
 
+async function decideUnlessCancelled(
+  params: RequestPermissionRequest,
+  policy: PermissionPolicy,
+  signal: AbortSignal | undefined,
+): Promise<PermissionDecision | "cancelled"> {
+  if (signal === undefined) {
+    return resolvePermissionDecision(params, policy);
+  }
+  if (signal.aborted) {
+    return "cancelled";
+  }
+
+  let onAbort: () => void = () => {};
+  const cancelled = new Promise<"cancelled">((resolve) => {
+    onAbort = () => {
+      resolve("cancelled");
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
+  try {
+    const decision = await Promise.race([
+      resolvePermissionDecision(params, policy),
+      cancelled,
+    ]);
+    // `decide` may itself have aborted the run before it returned.
+    return signal.aborted ? "cancelled" : decision;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 /** Resolves policy and returns the ACP permission response. */
 export async function resolvePermissionResponse(
   params: RequestPermissionRequest,
   options: Pick<
     StructuredAgentClientOptions,
-    "permissionPolicy" | "onAgentEvent"
+    "permissionPolicy" | "onAgentEvent" | "cancelSignal"
   >,
 ): Promise<RequestPermissionResponse> {
   const policy = options.permissionPolicy ?? DEFAULT_PERMISSION_POLICY;
   options.onAgentEvent?.(createPermissionRequestEvent(params));
-  const decision = await resolvePermissionDecision(params, policy);
+  const decision = await decideUnlessCancelled(
+    params,
+    policy,
+    options.cancelSignal,
+  );
   const built = buildPermissionResponseForDecision(params, decision);
   options.onAgentEvent?.(
     createPermissionOutcomeEvent(params, built.outcome, built.optionId),

@@ -11,6 +11,10 @@ import {
 } from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
 import { mergeAgentSpawnEnv } from "./spawn-env.js";
+import {
+  createTurnCancellation,
+  type TurnCancellation,
+} from "./turn-cancellation.js";
 import type { z } from "zod";
 
 import type {
@@ -31,6 +35,7 @@ function resolveClientInfo(options?: RunStructuredAgentOptions): ClientInfo {
 function buildSessionOptions<TIn, TOut>(
   definition: StructuredAgentDefinition<TIn, TOut>,
   clientInfo: ClientInfo,
+  cancellation: TurnCancellation,
   options?: RunStructuredAgentOptions,
   onSessionUpdate?: AcpSessionOptions["onSessionUpdate"],
 ): AcpSessionOptions {
@@ -43,6 +48,7 @@ function buildSessionOptions<TIn, TOut>(
     mcpServers: options?.mcpServers,
     permissionPolicy: options?.permissionPolicy,
     onAgentEvent: options?.onEvent,
+    cancellation,
     onSessionStarted: (sessionId) => {
       options?.onSessionStarted?.({ sessionId });
     },
@@ -79,9 +85,11 @@ export async function runStructuredAgent<TIn, TOut>(
     await observability.notifyStart();
     throwIfAborted(options?.signal);
 
+    const cancellation = createTurnCancellation();
     const sessionOptions = buildSessionOptions(
       definition,
       resolveClientInfo(options),
+      cancellation,
       options,
       observability.handleSessionUpdate,
     );
@@ -123,7 +131,7 @@ export async function runStructuredAgent<TIn, TOut>(
             submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
           }),
         ),
-      { signal: options?.signal },
+      { signal: options?.signal, cancelTurn: cancellation.cancel },
     );
 
     await observability.notifySuccess(result);

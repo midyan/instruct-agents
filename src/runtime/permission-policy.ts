@@ -95,7 +95,7 @@ export type PermissionOutcomeKind = "allowed" | "denied" | "cancelled";
 
 export function buildPermissionResponseForDecision(
   params: RequestPermissionRequest,
-  decision: PermissionDecision,
+  decision: PermissionDecision | "cancelled",
 ): {
   response: {
     outcome:
@@ -104,6 +104,13 @@ export function buildPermissionResponseForDecision(
   outcome: PermissionOutcomeKind;
   optionId?: string;
 } {
+  if (decision === "cancelled") {
+    return {
+      response: { outcome: { outcome: "cancelled" } },
+      outcome: "cancelled",
+    };
+  }
+
   if (decision === "deny") {
     const optionId = selectDenyOptionId(params.options);
     if (optionId === null) {
