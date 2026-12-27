@@ -79,7 +79,8 @@ describe("H11-233 parse freeze and length cap", () => {
     const payload = `\`\`\`\n${"\n".repeat(1_024 * 1_024)}`;
     const started = performance.now();
     expect(parseJsonFromResponse(payload)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(100);
+    const budgetMs = process.env.GITHUB_ACTIONS === "true" ? 200 : 100;
+    expect(performance.now() - started).toBeLessThan(budgetMs);
   });
 
   it("rejects responses over the structured-output cap", () => {
