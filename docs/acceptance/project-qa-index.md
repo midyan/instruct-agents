@@ -2,7 +2,7 @@
 
 Master list of acceptance packs for the **Instruct Agents** remote-runner epic. Schema: [_schema.md](./_schema.md).
 
-**Index last updated:** 2026-12-27 10:15 (America/Bahia)
+**Index last updated:** 2026-12-27 13:18 (America/Bahia)
 
 | Task            | Title                                 | Acceptance doc                                                       | PR                                                                           | Criteria met                                    | QA pass | QA fail | QA planned | Doc updated (Bahia) |
 | --------------- | ------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- | ------- | ------- | ---------- | ------------------- |
@@ -27,6 +27,25 @@ Master list of acceptance packs for the **Instruct Agents** remote-runner epic. 
 | [#69](https://github.com/midyan/instruct-agents/pull/69) | IA-3 live §7 gates + verdict docs    | `5631f127`   |
 | [#80](https://github.com/midyan/instruct-agents/pull/80) | IA-5 Cursor cloud runner Phase 2     | `db481b81`   |
 
+## Security audit PR packs (W13–W19)
+
+Merged implementation PRs from the H11 security swarm. Schema: [_schema.md](./_schema.md).
+
+| PR  | Title (short)                       | Acceptance doc                                                                   | Merge @   | Criteria met                | QA pass | QA fail | QA skip | Doc updated (Bahia) |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------- | --------- | --------------------------- | ------- | ------- | ------- | ------------------- |
+| 68  | Cursor project config / policy      | [PR-68.md](./PR-68.md)                                                           | `79219ce` | all AC pass (1 manual skip) | 9       | 0       | 1       | 2026-12-27 13:18    |
+| 70  | Permission policy deny-by-default   | [PR-70.md](./PR-70.md)                                                           | `0b40d92` | all AC pass                 | 9       | 0       | 1       | 2026-12-27 13:18    |
+| 73  | JSON parse + trace defaults         | [PR-73.md](./PR-73.md)                                                           | `6ddabc9` | all AC pass                 | 12      | 0       | 1       | 2026-12-27 13:18    |
+| 74  | Process cleanup / orphans           | [PR-74.md](./PR-74.md) · [H11-230-231-272](./H11-230-231-272-process-cleanup.md) | `28ca889` | all AC pass                 | 14      | 0       | 1       | 2026-12-27 13:18    |
+| 75  | runCommand + git output bounds      | [PR-75.md](./PR-75.md)                                                           | `a39203f` | all AC pass                 | 11      | 0       | 1       | 2026-12-27 13:18    |
+| 77  | Transcript / JEV / optional peers   | [PR-77.md](./PR-77.md)                                                           | `17dd2ab` | all AC pass                 | 12      | 0       | 1       | 2026-12-27 13:18    |
+| 78  | Adapter env allowlist               | [PR-78.md](./PR-78.md)                                                           | `b5a56cb` | all AC pass (CI lint note)  | 6       | 1       | 2       | 2026-12-27 13:18    |
+| 79  | Publish pipeline OIDC / fork guards | [PR-79.md](./PR-79.md)                                                           | `f5c471b` | all AC pass                 | 13      | 0       | 1       | 2026-12-27 13:18    |
+| 82  | Worktree branch / HEAD safety       | [PR-82.md](./PR-82.md)                                                           | `491c294` | all AC pass                 | 8       | 0       | 1       | 2026-12-27 13:18    |
+| 84  | Git snapshot + subprocess hardening | [PR-84.md](./PR-84.md)                                                           | `5a41b36` | all AC pass (CI fmt note)   | 8       | 2       | 1       | 2026-12-27 13:18    |
+
+**Roll-up (security PR packs #68–#84 above):** 102 pass · 3 fail · 11 skip.
+
 ## Quick links
 
 - Main research deliverable: `docs/remote-agent-runners.md` (Project store; not vendored in this repo). Live §7 verdict: [IA-3-section7-verdict.md](./IA-3-section7-verdict.md).
@@ -36,4 +55,5 @@ Master list of acceptance packs for the **Instruct Agents** remote-runner epic. 
 
 - **IA-6** uses [PR-63.md](./PR-63.md) as the primary acceptance pack (task IA-6).
 - **IA-8** QA pass count = seven per-ticket/PR ledger files present; this index is the IA-8 deliverable.
+- **Security PR packs** (#68, #70, #73–#75, #77–#79, #82, #84): batch added 2026-12-27; #74 also cross-links [H11-230-231-272-process-cleanup.md](./H11-230-231-272-process-cleanup.md).
 - Human **Yan sign-off** remains pending on every pack until accepted in each doc.
