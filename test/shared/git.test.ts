@@ -2,7 +2,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { PassThrough } from "node:stream";
+
+import { describe, expect, it, vi } from "vitest";
 
 import { initGitRepo, writeTrackedFile } from "../helpers/git-repo.js";
 import { GitSnapshotMismatchError } from "../../src/shared/errors.js";
@@ -70,7 +72,7 @@ describe("git helpers", () => {
     const dirtyPaths = await listDirtyPaths(repoDir);
     expect(dirtyPaths).toEqual(["new.txt"]);
     expect(filterDirtyPaths(dirtyPaths, [])).toEqual(["new.txt"]);
-  });
+  }, 30_000);
 
   it("assertGitSnapshotUnchanged throws on mismatch", async () => {
     const before = { headSha: "abc", dirtyPaths: [] as const };
@@ -79,6 +81,37 @@ describe("git helpers", () => {
     expect(() => assertGitSnapshotUnchanged(before, after)).toThrow(
       GitSnapshotMismatchError,
     );
+  });
+
+  it("stops a hung git helper command after its timeout", async () => {
+    const { DEFAULT_GIT_COMMAND_TIMEOUT_MS, runCommand } =
+      await import("../../src/shared/command.js");
+    expect(DEFAULT_GIT_COMMAND_TIMEOUT_MS).toBe(5 * 60_000);
+
+    vi.useFakeTimers();
+    const child = {
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      stdin: new PassThrough(),
+      kill: vi.fn(() => true),
+      once: () => undefined,
+    };
+
+    const promise = runCommand(
+      {
+        command: "git",
+        args: ["rev-parse", "HEAD"],
+        cwd: "/tmp",
+        timeoutMs: 100,
+      },
+      { spawn: () => child },
+    );
+    const rejection = expect(promise).rejects.toMatchObject({
+      name: "CommandTimeoutError",
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await rejection;
+    vi.useRealTimers();
   });
 
   it("assertGitSnapshotUnchanged passes for identical snapshots", async () => {

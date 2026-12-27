@@ -41,6 +41,7 @@ const PUBLIC_VALUE_EXPORTS = [
   "viewPullRequest",
   "getPullRequestDiff",
   "CommandError",
+  "CommandOutputLimitError",
   "CommandTimeoutError",
   "GitSnapshotMismatchError",
   "WorktreeBranchMismatchError",

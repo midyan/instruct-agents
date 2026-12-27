@@ -137,6 +137,7 @@ export {
 
 export {
   CommandError,
+  CommandOutputLimitError,
   CommandTimeoutError,
   GitSnapshotMismatchError,
   InvalidWorktreeRefError,

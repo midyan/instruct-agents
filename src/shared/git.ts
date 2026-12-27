@@ -3,7 +3,11 @@ import {
   type GitSnapshot,
   type GitSnapshotMismatchKind,
 } from "./errors.js";
-import { runCommand, type CommandDeps } from "./command.js";
+import {
+  DEFAULT_GIT_COMMAND_TIMEOUT_MS,
+  runCommand,
+  type CommandDeps,
+} from "./command.js";
 
 export type { GitSnapshot };
 
@@ -64,6 +68,7 @@ export async function getHeadSha(
       command: "git",
       args: ["rev-parse", "HEAD"],
       cwd,
+      timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
     },
     deps,
   );
@@ -82,6 +87,7 @@ export async function listDirtyPaths(
       command: "git",
       args: ["status", "--porcelain", "-uall"],
       cwd,
+      timeoutMs: DEFAULT_GIT_COMMAND_TIMEOUT_MS,
     },
     deps,
   );
