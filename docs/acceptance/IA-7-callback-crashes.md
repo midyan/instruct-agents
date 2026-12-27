@@ -2,7 +2,7 @@
 
 ## Scope
 
-Closes the three host-crash paths called out as deferred in [PR #63](https://github.com/midyan/instruct-agents/pull/63): an `onLog` callback that returns a rejecting promise, an `onStderr` callback that throws, and `runCommand` when the executable does not exist (must reject the returned promise instead of crashing). The change set must sweep every other user callback and child-process edge for the same failure mode (uncaught throw, unhandled rejection, or synchronous crash on spawn) and align handling with [PR #61](https://github.com/midyan/instruct-agents/pull/61) / #63 (`AgentReportingWarning` via `process.emitWarning`, once per run where reporting must not replace the run outcome; spawn/ready paths reject with typed errors). Worker [bc-58bac5ff-7ab7-57c9-90ae-0972ce066c83](https://cursor.com/agents/bc-58bac5ff-7ab7-57c9-90ae-0972ce066c83) owns implementation; PR: [#65](https://github.com/midyan/instruct-agents/pull/65), on `development` after #61 and #63 merged. Out of scope: the twelve local-run fixes in #61 unless merging requires conflict resolution on shared reporting helpers.
+Closes the three host-crash paths called out as deferred in [PR #63](https://github.com/midyan/instruct-agents/pull/63): an `onLog` callback that returns a rejecting promise, an `onStderr` callback that throws, and `runCommand` when the executable does not exist (must reject the returned promise instead of crashing). The change set must sweep every other user callback and child-process edge for the same failure mode (uncaught throw, unhandled rejection, or synchronous crash on spawn) and align handling with [PR #61](https://github.com/midyan/instruct-agents/pull/61) / #63 (`AgentReportingWarning` via `process.emitWarning`, once per run where reporting must not replace the run outcome; spawn/ready paths reject with typed errors). PR: [#65](https://github.com/midyan/instruct-agents/pull/65), on `development` after #61 and #63 merged. Out of scope: the twelve local-run fixes in #61 unless merging requires conflict resolution on shared reporting helpers.
 
 Parent task: **IA-1** (instruct-agents hardening). Repository: [midyan/instruct-agents](https://github.com/midyan/instruct-agents), base branch `development` (includes merged #63 at `a10e568` and #61 at `c2a5f04`).
 
@@ -53,7 +53,7 @@ Parent task: **IA-1** (instruct-agents hardening). Repository: [midyan/instruct-
 
 ## Sign-off
 
-- **Criteria met:** all AC pass. [PR #65](https://github.com/midyan/instruct-agents/pull/65) is not merged yet.
+- **Criteria met:** all AC pass. [PR #65](https://github.com/midyan/instruct-agents/pull/65) merged into `development`.
 - **Open risks:**
   - An `async` `onAgentStarted` or `onSessionStarted` that rejects only warns, while a sync throw stops the run. Making it stop the run would mean waiting for the returned promise.
   - A sync throw from `onEvent` on a message is still swallowed without a warning. It does not crash the host.
