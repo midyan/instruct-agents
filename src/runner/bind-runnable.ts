@@ -9,8 +9,7 @@ import type {
   StructuredAgentDefinition,
 } from "../runtime/types.js";
 import type { z } from "zod";
-import { runnable, type Definition } from "./core.js";
-import { defaultFileRunStore } from "./file-store.js";
+import { MemoryStore, runnable, type Definition } from "./core.js";
 import type { Runnable } from "./interface.js";
 import { localAgentRunner } from "./local-runner.js";
 
@@ -62,7 +61,7 @@ export function bindRunnableAgent<TIn, TOut>(
 ): void {
   const def = toDefinition(definition, hasInput);
   const defaultRunner = localAgentRunner(definition, localRunnerOptions);
-  const bound = runnable(def, {}, defaultFileRunStore(), defaultRunner);
+  const bound = runnable(def, {}, new MemoryStore(), defaultRunner);
 
   Object.assign(agent, {
     run: bound.run.bind(bound),

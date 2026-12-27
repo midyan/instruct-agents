@@ -65,6 +65,8 @@ const result = await plan({ ticketId: "ENG-42" });
 
 Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings.
 
+**Remote runners:** agents also support `run`, `launch`, and `attach` for hosted runs (Cursor cloud, etc.). Defaults for incomplete logs, journal persistence, and cloud MCP checks follow report §8 — see [`docs/runners.md`](docs/runners.md).
+
 ### Events, MCP servers, permissions, and env
 
 - **`onEvent`** — typed streaming events (session start, message chunks, tool calls, permission prompts). The session id is on `session_started` and on every event.

@@ -153,6 +153,7 @@ vite.config.ts.timestamp-*
 docs/**
 # Tracked supply-chain policy (H11-124); still omitted from the npm tarball via package.json "files"
 !docs/dependency-security.md
+!docs/runners.md
 !docs/vendors-mcp-permissions.md
 !docs/security/
 !docs/security/**
