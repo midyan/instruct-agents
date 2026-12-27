@@ -2,7 +2,7 @@
 // injected. It is not the implementation: the store is in memory and local runs need an explicit runner.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import type { AgentEvent } from "@yannunes/instruct-agents";
+import type { AgentEvent } from "../runtime/types.js";
 import type {
   AgentRunner,
   Channel,
