@@ -12,6 +12,7 @@ import {
   runStructuredAgent,
   spawnAgentProcess,
 } from "../../src/runtime/index.js";
+import type { SpawnableChild } from "../../src/runtime/spawn-agent.js";
 import { fixturePath } from "../helpers/fixtures.js";
 import { processExits } from "../helpers/processes.js";
 
@@ -32,6 +33,55 @@ const hangingProcess = {
 const quiet = { onLog: () => {}, trace: false };
 
 describe("agent process leaks", () => {
+  it("stops the agent when the signal aborts while ready is pending", async () => {
+    const controller = new AbortController();
+    const child = new EventEmitter() as EventEmitter & {
+      pid: number | undefined;
+      stdin: PassThrough;
+      stdout: PassThrough;
+      stderr: PassThrough;
+    };
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+
+    const spawnSpy = vi
+      .spyOn(
+        await import("../../src/runtime/spawn-agent.js"),
+        "spawnAgentProcess",
+      )
+      .mockImplementation((options, dependencies = {}) => {
+        spawnSpy.mockRestore();
+        return spawnAgentProcess(options, {
+          ...dependencies,
+          spawn: (): SpawnableChild => child as unknown as SpawnableChild,
+        });
+      });
+
+    setTimeout(() => {
+      child.pid = 7171;
+      child.emit("spawn");
+    }, 500);
+
+    const runPromise = runStructuredAgent(definition, "task", {
+      ...quiet,
+      process: hangingProcess,
+      signal: controller.signal,
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    controller.abort();
+
+    await expect(runPromise).rejects.toBeInstanceOf(AgentAbortedError);
+    expect(await processExits(7171)).toBe(true);
+    expect(getProcessRegistryStateForTests()).toMatchObject({
+      trackedProcessGroups: [],
+      cleanupCallbackCount: 0,
+    });
+  });
+
   it("does not start an agent when the signal is already aborted", async () => {
     const started: number[] = [];
 

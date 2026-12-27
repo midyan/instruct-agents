@@ -5,7 +5,7 @@ import {
   registerCleanupCallback,
   registerProcessGroup,
 } from "./agent-children.js";
-import { AgentSpawnError } from "./errors.js";
+import { AgentAbortedError, AgentSpawnError } from "./errors.js";
 import {
   createNdjsonTransport,
   type NdjsonTransport,
@@ -118,6 +118,24 @@ export function spawnAgentProcess(
   let pgid = pid;
   let unregisterProcessGroup: (() => void) | undefined;
   let unregisterCleanup: () => void = () => {};
+  let disposed = false;
+
+  const killIfDisposedAfterSpawn = (
+    reject: (error: Error) => void,
+  ): boolean => {
+    if (!disposed || spawned.pid === undefined) {
+      return false;
+    }
+
+    pid = spawned.pid;
+    pgid = pid;
+    killProcessGroup(pgid, "SIGKILL");
+    unregisterProcessGroup?.();
+    unregisterProcessGroup = undefined;
+    unregisterCleanup();
+    reject(new AgentAbortedError());
+    return true;
+  };
 
   const ready = new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -158,6 +176,10 @@ export function spawnAgentProcess(
           return;
         }
 
+        if (killIfDisposedAfterSpawn(reject)) {
+          return;
+        }
+
         pid = spawned.pid;
         pgid = pid;
         if (unregisterProcessGroup === undefined) {
@@ -170,6 +192,9 @@ export function spawnAgentProcess(
     if (spawned.pid !== undefined) {
       queueMicrotask(() => {
         finish(() => {
+          if (killIfDisposedAfterSpawn(reject)) {
+            return;
+          }
           resolve();
         });
       });
@@ -194,8 +219,6 @@ export function spawnAgentProcess(
     options.captureStderr,
     options.onStderr,
   );
-
-  let disposed = false;
 
   const cleanup = async (signal: "graceful" | "immediate"): Promise<void> => {
     if (disposed) {
@@ -226,6 +249,12 @@ export function spawnAgentProcess(
 
   unregisterCleanup = registerCleanupCallback(() => {
     void cleanup("immediate");
+  });
+
+  void ready.catch((error: unknown) => {
+    if (error instanceof AgentAbortedError) {
+      return;
+    }
   });
 
   return {
