@@ -2,11 +2,11 @@
 
 Master list of acceptance packs for the **Instruct Agents** remote-runner epic. Schema: [_schema.md](./_schema.md).
 
-**Index last updated:** 2026-12-27 13:23 (America/Bahia)
+**Index last updated:** 2026-12-27 14:55 (America/Bahia)
 
 | Task            | Title                                 | Acceptance doc                                                             | PR                                                                           | Criteria met                         | QA pass | QA fail | QA planned | Doc updated (Bahia) |
 | --------------- | ------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------ | ------- | ------- | ---------- | ------------------- |
-| [IA-1](#ia-1)   | Remote runners research (parent epic) | [IA-1-remote-runners-research.md](./IA-1-remote-runners-research.md)       | —                                                                            | all AC pass (research)               | 11      | 0       | 1          | 2026-12-26 23:27    |
+| [IA-1](#ia-1)   | Remote runners research (parent epic) | [IA-1-remote-runners-research.md](./IA-1-remote-runners-research.md)       | —                                                                            | all AC pass (research)               | 11      | 0       | 0          | 2026-12-27 14:55    |
 | [IA-2](#ia-2)   | Local run bug fixes                   | [IA-2-local-run-bugs.md](./IA-2-local-run-bugs.md)                         | [#61](https://github.com/midyan/instruct-agents/pull/61) merged @ `c2a5f04`  | all AC pass (BEH-3/4 indirect)       | 11      | 0       | 2          | 2026-12-26 23:33    |
 | [IA-3](#ia-3)   | Cursor tool log limits                | [IA-3-cursor-log-limits.md](./IA-3-cursor-log-limits.md)                   | [#69](https://github.com/midyan/instruct-agents/pull/69) merged @ `5631f127` | partial (AC-A pass; AC-B mixed live) | 15      | 3       | 2          | 2026-12-27 09:35    |
 | [IA-4](#ia-4)   | Common runner interface               | [IA-4-runner-interface.md](./IA-4-runner-interface.md)                     | [#67](https://github.com/midyan/instruct-agents/pull/67) merged @ `c57c492`  | all AC pass (automated)              | 13      | 0       | 0          | 2026-12-27 13:23    |
@@ -17,7 +17,7 @@ Master list of acceptance packs for the **Instruct Agents** remote-runner epic. 
 | [IA-10](#ia-10) | Cursor limitation mappers (345–347)   | [IA-10-cursor-limitation-mappers.md](./IA-10-cursor-limitation-mappers.md) | [#83](https://github.com/midyan/instruct-agents/pull/83) merged @ `fbcc928`  | all AC pass (mappers + contracts)    | 13      | 0       | 0          | 2026-12-27 13:22    |
 | [IA-11](#ia-11) | Report §8 runner defaults (H11-350)   | [IA-11-section8-defaults.md](./IA-11-section8-defaults.md)                 | [#76](https://github.com/midyan/instruct-agents/pull/76) merged @ `4e637fc`  | all AC pass (#76 + pack)             | 8       | 0       | 0          | 2026-12-27 13:12    |
 
-**Roll-up (child ledgers IA-1–IA-7, IA-10, IA-11 + PR-63):** 126 pass · 3 fail · 5 planned · 4 skip (not shown per column).
+**Roll-up (child ledgers IA-1–IA-7, IA-10, IA-11 + PR-63):** 126 pass · 3 fail · 4 planned · 5 skip (not shown per column).
 
 ## Merged PRs (index hygiene)
 
