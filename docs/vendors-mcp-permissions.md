@@ -37,8 +37,9 @@ If you relied on project configuration before this change, set `trustProjectConf
 
 - **Default:** every permission request is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
 - **Configure per run** with `permissionPolicy` on the run options:
-  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. Kinds you leave out are allowed. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when any kind is set to `"deny"`, and allowed otherwise.
-  - `decide`: custom callback receiving the session id and tool call metadata; return `"allow"` or `"deny"`.
+  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. Kinds you leave out default to **deny** once you set any `byKind` entry. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when every listed kind is `"deny"` or any listed kind is `"deny"` (whichever applies).
+  - `decide`: custom callback receiving the session id and tool call metadata; return exactly `"allow"` to approve. Any other return value denies.
+  - `allowPermanentGrants`: when `true`, an allow decision may select `allow_always`. Defaults to `false` (only `allow_once` is used).
 - **Events:** `onEvent` receives `permission_request` and `permission_outcome` entries (allowed, denied, or cancelled).
 
 A policy only sees the actions a vendor asks about:
