@@ -41,7 +41,7 @@ export function startAcpAgent(handlers) {
     .onRequest("session/prompt", (ctx) =>
       handlers.prompt(ctx.params, ctx.client),
     )
-    .onNotification("session/cancel", () => {});
+    .onNotification("session/cancel", (ctx) => handlers.cancel?.(ctx.params));
 
   for (const [method, handler] of handlers.customRequests ?? []) {
     app = app.onRequest(method, (ctx) => handler(ctx.params, ctx.client));

@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -34,7 +36,7 @@ describe("StructuredOutputError", () => {
     expect(error.attempts).toEqual(attempts);
   });
 
-  it("serializes to JSON for CI output", () => {
+  it("serializes to JSON without prompts or raw output", () => {
     const error = new StructuredOutputError(
       "stop_reason",
       "agent stopped early",
@@ -53,11 +55,28 @@ describe("StructuredOutputError", () => {
       message: "agent stopped early",
       attempts: [
         {
-          prompt: "task",
-          rawText: "done",
+          prompt: "[redacted: 4 characters]",
+          rawText: "[redacted: 4 characters]",
           stopReason: "cancelled",
         },
       ],
+    });
+  });
+
+  it.each([
+    ["JSON.stringify", (error: Error) => JSON.stringify({ error })],
+    ["console output", (error: Error) => inspect(error, { depth: 10 })],
+    ["copied properties", (error: Error) => JSON.stringify({ ...error })],
+  ])("keeps prompts and raw output out of %s", (_name, print) => {
+    const error = new StructuredOutputError("max_attempts", "failed", [
+      { prompt: "secret prompt", rawText: "secret output", failure: "bad" },
+    ]);
+
+    expect(print(error)).toContain("max_attempts");
+    expect(print(error)).not.toContain("secret");
+    expect(error.attempts[0]).toMatchObject({
+      prompt: "secret prompt",
+      rawText: "secret output",
     });
   });
 });

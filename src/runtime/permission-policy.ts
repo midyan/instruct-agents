@@ -11,7 +11,10 @@ export type PermissionPolicyContext = {
 
 export type PermissionDecision = "allow" | "deny";
 
-/** Per-kind overrides; omitted kinds default to allow (same as 0.2.x). */
+/**
+ * Per-kind overrides; omitted kinds default to allow (same as 0.2.x). A tool
+ * call whose kind is unknown is denied when any kind is denied.
+ */
 export type PermissionPolicy = {
   byKind?: Partial<Record<ToolKind, PermissionDecision>>;
   decide?: (
@@ -40,7 +43,10 @@ function resolvePermissionDecisionFromPolicy(
 
   const kind = params.toolCall.kind;
   if (kind === null || kind === undefined) {
-    return "allow";
+    // It could be a kind the caller denied, so a deny rule has to win.
+    return Object.values(policy.byKind ?? {}).includes("deny")
+      ? "deny"
+      : "allow";
   }
 
   const configured = policy.byKind?.[kind];
@@ -89,7 +95,7 @@ export type PermissionOutcomeKind = "allowed" | "denied" | "cancelled";
 
 export function buildPermissionResponseForDecision(
   params: RequestPermissionRequest,
-  decision: PermissionDecision,
+  decision: PermissionDecision | "cancelled",
 ): {
   response: {
     outcome:
@@ -98,6 +104,13 @@ export function buildPermissionResponseForDecision(
   outcome: PermissionOutcomeKind;
   optionId?: string;
 } {
+  if (decision === "cancelled") {
+    return {
+      response: { outcome: { outcome: "cancelled" } },
+      outcome: "cancelled",
+    };
+  }
+
   if (decision === "deny") {
     const optionId = selectDenyOptionId(params.options);
     if (optionId === null) {

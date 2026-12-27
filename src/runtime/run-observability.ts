@@ -54,6 +54,12 @@ function formatErrorMessage(error: unknown): string {
   return String(error);
 }
 
+function warnReportingFailure(action: string, error: unknown): void {
+  process.emitWarning(`${action}: ${formatErrorMessage(error)}`, {
+    type: "AgentReportingWarning",
+  });
+}
+
 /** Creates lifecycle logging, heartbeats, and transcript hooks for one agent run. */
 export async function createAgentRunObservability(
   options: AgentRunObservabilityOptions,
@@ -63,6 +69,16 @@ export async function createAgentRunObservability(
   const tracker = createStdoutActivityTracker();
   let detachStdout: (() => void) | undefined;
   let transcript: AgentTranscriptRecorder | undefined;
+
+  let outcomeReported = false;
+  let transcriptWarningEmitted = false;
+  const warnTranscriptFailure = (error: unknown): void => {
+    if (transcriptWarningEmitted) {
+      return;
+    }
+    transcriptWarningEmitted = true;
+    warnReportingFailure("Agent transcript is incomplete", error);
+  };
 
   if (transcriptRun !== undefined) {
     transcript = await openTranscriptAgent(transcriptRun, {
@@ -107,7 +123,9 @@ export async function createAgentRunObservability(
 
   return {
     handleSessionUpdate(notification) {
-      void transcript?.recordSessionUpdate(notification);
+      transcript
+        ?.recordSessionUpdate(notification)
+        .catch(warnTranscriptFailure);
       const event = mapSessionNotificationToAgentEvent(notification);
       if (event !== null) {
         options.runOptions?.onEvent?.(event);
@@ -116,7 +134,13 @@ export async function createAgentRunObservability(
     wrapSubmitPrompt(submitPrompt) {
       return async (prompt, attemptIndex) => {
         await transcript?.recordPrompt(prompt, attemptIndex);
-        return submitPrompt(prompt, attemptIndex);
+        const turn = await submitPrompt(prompt, attemptIndex);
+        if (turn.usage !== undefined && turn.usage !== null) {
+          await transcript
+            ?.recordUsage(turn.usage, attemptIndex)
+            .catch(warnTranscriptFailure);
+        }
+        return turn;
       };
     },
     attachToProcess(stdout) {
@@ -129,15 +153,27 @@ export async function createAgentRunObservability(
     },
     async notifySuccess(result) {
       const endedAt = Date.now();
-      emitAgentLog(emitEnd("success", endedAt), onLog);
+      // A failed write still fails the run, so it has to happen before success is reported.
       await transcript?.recordResult(result);
       await transcript?.finish("success", endedAt);
+      outcomeReported = true;
+      emitAgentLog(emitEnd("success", endedAt), onLog);
     },
     async notifyFailure(error) {
+      if (outcomeReported) {
+        return;
+      }
+
+      outcomeReported = true;
       const endedAt = Date.now();
-      emitAgentLog(emitEnd("failure", endedAt, error), onLog);
-      await transcript?.recordError(error);
-      await transcript?.finish("failure", endedAt);
+      // The caller needs `error`, so problems while reporting it only warn.
+      try {
+        emitAgentLog(emitEnd("failure", endedAt, error), onLog);
+      } catch (logError) {
+        warnReportingFailure("onLog failed on agent_end", logError);
+      }
+      await transcript?.recordError(error).catch(warnTranscriptFailure);
+      await transcript?.finish("failure", endedAt).catch(warnTranscriptFailure);
     },
     dispose() {
       heartbeat.stop();

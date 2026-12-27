@@ -5,9 +5,16 @@ import { computeEffectiveTimeoutMs } from "./effective-timeout.js";
 import { resolveAgentProcess } from "./resolve-agent-process.js";
 import { createAgentRunObservability } from "./run-observability.js";
 import { runAcpSession, type AcpSessionOptions } from "./runner.js";
-import { runAgentProcessWithTimeout } from "./process-timeout.js";
+import {
+  runAgentProcessWithTimeout,
+  throwIfAborted,
+} from "./process-timeout.js";
 import { spawnAgentProcess } from "./spawn-agent.js";
 import { mergeAgentSpawnEnv } from "./spawn-env.js";
+import {
+  createTurnCancellation,
+  type TurnCancellation,
+} from "./turn-cancellation.js";
 import { resolveLaunchGuards } from "../vendors/launch-guards.js";
 import type { z } from "zod";
 
@@ -29,6 +36,7 @@ function resolveClientInfo(options?: RunStructuredAgentOptions): ClientInfo {
 function buildSessionOptions<TIn, TOut>(
   definition: StructuredAgentDefinition<TIn, TOut>,
   clientInfo: ClientInfo,
+  cancellation: TurnCancellation,
   options?: RunStructuredAgentOptions,
   onSessionUpdate?: AcpSessionOptions["onSessionUpdate"],
 ): AcpSessionOptions {
@@ -41,6 +49,7 @@ function buildSessionOptions<TIn, TOut>(
     mcpServers: options?.mcpServers,
     permissionPolicy: options?.permissionPolicy,
     onAgentEvent: options?.onEvent,
+    cancellation,
     onSessionStarted: (sessionId) => {
       options?.onSessionStarted?.({ sessionId });
     },
@@ -75,10 +84,13 @@ export async function runStructuredAgent<TIn, TOut>(
 
   try {
     await observability.notifyStart();
+    throwIfAborted(options?.signal);
 
+    const cancellation = createTurnCancellation();
     const sessionOptions = buildSessionOptions(
       definition,
       resolveClientInfo(options),
+      cancellation,
       options,
       observability.handleSessionUpdate,
     );
@@ -100,12 +112,16 @@ export async function runStructuredAgent<TIn, TOut>(
 
     await agentProcess.ready;
 
-    options?.onAgentStarted?.({
-      pid: agentProcess.pid,
-      pgid: agentProcess.pgid,
-    });
-
-    observability.attachToProcess(agentProcess.stdout);
+    try {
+      options?.onAgentStarted?.({
+        pid: agentProcess.pid,
+        pgid: agentProcess.pgid,
+      });
+      observability.attachToProcess(agentProcess.stdout);
+    } catch (error) {
+      await agentProcess.dispose();
+      throw error;
+    }
 
     const result = await runAgentProcessWithTimeout(
       agentProcess,
@@ -129,7 +145,7 @@ export async function runStructuredAgent<TIn, TOut>(
               submitPrompt: observability.wrapSubmitPrompt(submitPrompt),
             }),
         ),
-      { signal: options?.signal },
+      { signal: options?.signal, cancelTurn: cancellation.cancel },
     );
 
     await observability.notifySuccess(result);

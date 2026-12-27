@@ -49,6 +49,7 @@ export type AgentTranscriptRecorder = {
   filePath: string;
   recordPrompt: (prompt: string, attemptIndex: number) => Promise<void>;
   recordSessionUpdate: (notification: SessionNotification) => Promise<void>;
+  recordUsage: (usage: unknown, attemptIndex: number) => Promise<void>;
   recordResult: (result: unknown) => Promise<void>;
   recordError: (error: unknown) => Promise<void>;
   finish: (outcome: "success" | "failure", endedAt: number) => Promise<void>;
@@ -179,6 +180,17 @@ export async function openTranscriptAgent(
         update: notification.update,
       });
     },
+    async recordUsage(usage: unknown, attemptIndex: number) {
+      if (lifecycleOnly) {
+        return;
+      }
+
+      await appendTranscriptEvent(filePath, {
+        type: "usage",
+        attemptIndex,
+        usage,
+      });
+    },
     async recordResult(result: unknown) {
       if (lifecycleOnly) {
         return;
@@ -210,13 +222,14 @@ export async function openTranscriptAgent(
       summary.durationMs = durationMs;
       summary.outcome = outcome;
 
+      // `run.json` can be rewritten if this fails, but the end line cannot, so it goes last.
+      await writeRunMetadata(run);
       await appendTranscriptEvent(filePath, {
         type: "end",
         outcome,
         endedAt,
         durationMs,
       });
-      await writeRunMetadata(run);
     },
   };
 }

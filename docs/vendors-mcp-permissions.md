@@ -35,9 +35,9 @@ If you relied on project configuration before this change, set `trustProjectConf
 
 ## Permission policy
 
-- **Default:** every permission request is **approved**, using an allow-once option when the vendor offers one.
+- **Default:** every permission request is **approved** with the vendor's allow-once option. If the vendor offers no allow-once option, the request is answered as **cancelled**: the package never picks "always allow" or a rejection in its place.
 - **Configure per run** with `permissionPolicy` on the run options:
-  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. Kinds you leave out are allowed.
+  - `byKind`: map ACP `ToolKind` values (`read`, `edit`, `execute`, …) to `"allow"` or `"deny"`. Kinds you leave out are allowed. If the request has no kind, the kind from the agent's earlier tool call update is used. If that is missing too, the request is denied when any kind is set to `"deny"`, and allowed otherwise.
   - `decide`: custom callback receiving the session id and tool call metadata; return `"allow"` or `"deny"`.
 - **Events:** `onEvent` receives `permission_request` and `permission_outcome` entries (allowed, denied, or cancelled).
 

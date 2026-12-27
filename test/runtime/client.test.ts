@@ -31,17 +31,14 @@ describe("selectPermissionOptionId", () => {
     ).toBe("allow-once");
   });
 
-  it("falls back to the first option when allow-once is absent", () => {
-    expect(
-      selectPermissionOptionId([
-        {
-          kind: "reject_once",
-          name: "Reject",
-          optionId: "reject",
-        },
-      ]),
-    ).toBe("reject");
-  });
+  it.each(["allow_always", "reject_once", "reject_always"] as const)(
+    "returns null when only %s is offered",
+    (kind) => {
+      expect(
+        selectPermissionOptionId([{ kind, name: "Option", optionId: "only" }]),
+      ).toBeNull();
+    },
+  );
 
   it("returns null when there are no options", () => {
     expect(selectPermissionOptionId([])).toBeNull();

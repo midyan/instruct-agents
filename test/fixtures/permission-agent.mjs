@@ -1,6 +1,7 @@
 import { acp, createSessionStore, startAcpAgent } from "./acp-agent-lib.mjs";
 
 const sessions = createSessionStore();
+const announcedKind = process.env.FIXTURE_ANNOUNCED_KIND;
 
 startAcpAgent({
   name: "permission-agent",
@@ -10,6 +11,27 @@ startAcpAgent({
     return { sessionId };
   },
   async prompt(params, client) {
+    if (announcedKind !== undefined) {
+      await client.notify(acp.methods.client.session.update, {
+        sessionId: params.sessionId,
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId: "permission-tool",
+          title: "Permission tool",
+          kind: announcedKind,
+          status: "pending",
+        },
+      });
+      await client.notify(acp.methods.client.session.update, {
+        sessionId: params.sessionId,
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId: "permission-tool",
+          status: "in_progress",
+        },
+      });
+    }
+
     const permission = await client.request(
       acp.methods.client.session.requestPermission,
       {
