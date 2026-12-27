@@ -49,4 +49,4 @@ await agent.run(input, {
 - **Core:** `runnable`, `MemoryStore`, `FileRunStore`, `defaultFileRunStore`, `remoteMcpProblems`, `IncompleteLogsError`
 - **Agents:** `defineStructuredAgent` agents also expose `run` / `launch` / `attach` (in-memory store unless you pass options on each call)
 
-Contract tests: `test/runner/contract-scenarios.test.ts`, `test/runner/contract.test.ts`, `test/runner/section8-defaults.test.ts`.
+Contract tests: `test/runner/contract-scenarios.test.ts`, `test/runner/contract.test.ts`, `test/runner/section8-defaults.test.ts`. Acceptance pack: [IA-11-section8-defaults.md](acceptance/IA-11-section8-defaults.md).
