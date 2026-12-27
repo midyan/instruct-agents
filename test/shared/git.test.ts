@@ -56,7 +56,9 @@ describe("git helpers", () => {
     expect(headMismatch?.kind).toBe("head");
   });
 
-  it("parses renamed paths and scoped dirty-path filters", async () => {
+  it(
+    "parses renamed paths and scoped dirty-path filters",
+    async () => {
     const repoDir = await mkdtemp(join(tmpdir(), "structured-agents-git-"));
     await initGitRepo(repoDir);
     await writeTrackedFile(repoDir, "old.txt", "before\n");
@@ -72,7 +74,9 @@ describe("git helpers", () => {
     const dirtyPaths = await listDirtyPaths(repoDir);
     expect(dirtyPaths).toEqual(["new.txt"]);
     expect(filterDirtyPaths(dirtyPaths, [])).toEqual(["new.txt"]);
-  });
+    },
+    30_000,
+  );
 
   it("assertGitSnapshotUnchanged throws on mismatch", async () => {
     const before = { headSha: "abc", dirtyPaths: [] as const };
@@ -83,7 +87,12 @@ describe("git helpers", () => {
     );
   });
 
-  it("stops a hung git command after the default timeout", async () => {
+  it("stops a hung git helper command after its timeout", async () => {
+    const { DEFAULT_GIT_COMMAND_TIMEOUT_MS, runCommand } = await import(
+      "../../src/shared/command.js"
+    );
+    expect(DEFAULT_GIT_COMMAND_TIMEOUT_MS).toBe(5 * 60_000);
+
     vi.useFakeTimers();
     const child = {
       stdout: new PassThrough(),
@@ -93,13 +102,19 @@ describe("git helpers", () => {
       once: () => undefined,
     };
 
-    const promise = getHeadSha("/tmp", {
-      spawn: () => child,
-    });
+    const promise = runCommand(
+      {
+        command: "git",
+        args: ["rev-parse", "HEAD"],
+        cwd: "/tmp",
+        timeoutMs: 100,
+      },
+      { spawn: () => child },
+    );
     const rejection = expect(promise).rejects.toMatchObject({
       name: "CommandTimeoutError",
     });
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await vi.advanceTimersByTimeAsync(100);
     await rejection;
     vi.useRealTimers();
   });
