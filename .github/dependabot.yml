@@ -43,7 +43,6 @@ updates:
           - "vitest"
           - "typescript"
           - "@types/*"
-          - "nanoid"
 
     # TypeScript 7 is blocked until typescript-eslint supports it (closed Dependabot PR #22).
     # https://github.com/typescript-eslint/typescript-eslint/issues/10940
