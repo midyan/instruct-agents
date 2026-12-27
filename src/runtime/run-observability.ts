@@ -8,6 +8,10 @@ import {
 } from "./agent-log.js";
 import type { SubmitStructuredOutputPrompt } from "./enforce.js";
 import {
+  formatErrorMessage,
+  warnReportingFailure,
+} from "./reporting-warning.js";
+import {
   openTranscriptAgent,
   type AgentTranscriptRecorder,
 } from "./transcript.js";
@@ -44,20 +48,6 @@ function resolveTranscriptMode(
   runOptions?: RunStructuredAgentOptions,
 ): TranscriptMode {
   return runOptions?.transcriptMode ?? "full";
-}
-
-function formatErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
-}
-
-function warnReportingFailure(action: string, error: unknown): void {
-  process.emitWarning(`${action}: ${formatErrorMessage(error)}`, {
-    type: "AgentReportingWarning",
-  });
 }
 
 /** Creates lifecycle logging, heartbeats, and transcript hooks for one agent run. */
