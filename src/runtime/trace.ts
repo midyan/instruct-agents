@@ -2,19 +2,87 @@ import type { SessionNotification } from "@agentclientprotocol/sdk";
 
 import { writeDiagnostic } from "./write-diagnostic.js";
 
+export const TRACE_LINE_PREFIX = "trace: ";
+
 /** Resolves the writable stream used for live ACP trace output. */
 export function resolveTraceStream(
   trace: boolean | NodeJS.WritableStream | undefined,
 ): NodeJS.WritableStream | null {
-  if (trace === false) {
+  if (trace === false || trace === undefined) {
     return null;
   }
 
-  if (trace === true || trace === undefined) {
+  if (trace === true) {
     return process.stderr;
   }
 
   return trace;
+}
+
+function isCsiFinal(byte: number): boolean {
+  return (byte >= 0x40 && byte <= 0x5e) || (byte >= 0x60 && byte <= 0x7e);
+}
+
+/** Removes terminal control characters that could alter the host display. */
+export function sanitizeTraceText(text: string): string {
+  let sanitized = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code === 0x1b) {
+      const next = text.charCodeAt(index + 1);
+      if (next === 0x5d) {
+        let end = index + 2;
+        while (end < text.length && text.charCodeAt(end) !== 0x07) {
+          end += 1;
+        }
+        index = end < text.length ? end : text.length - 1;
+        continue;
+      }
+      if (next === 0x5b) {
+        let end = index + 2;
+        while (end < text.length && !isCsiFinal(text.charCodeAt(end))) {
+          end += 1;
+        }
+        index = end < text.length ? end : text.length - 1;
+        continue;
+      }
+      continue;
+    }
+    if (code === 0x07) {
+      continue;
+    }
+    if (
+      code < 0x20 &&
+      text[index] !== "\n" &&
+      text[index] !== "\r" &&
+      text[index] !== "\t"
+    ) {
+      continue;
+    }
+    sanitized += text[index] ?? "";
+  }
+  return sanitized;
+}
+
+/** Prefixes trace lines so agent text cannot masquerade as JSON lifecycle logs. */
+export function formatTracePayload(text: string): string {
+  const sanitized = sanitizeTraceText(text);
+  if (sanitized.length === 0) {
+    return "";
+  }
+
+  const lines = sanitized.split("\n");
+  let output = "";
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const isTrailingEmpty =
+      index === lines.length - 1 && line === "" && lines.length > 1;
+    if (isTrailingEmpty) {
+      continue;
+    }
+    output += `${TRACE_LINE_PREFIX}${line}\n`;
+  }
+  return output;
 }
 
 function readStringField(
@@ -131,6 +199,9 @@ export function writeTraceUpdate(
 
   const formatted = formatSessionUpdateForTrace(notification);
   if (formatted !== null) {
-    writeDiagnostic(traceStream, formatted, "Agent trace");
+    const payload = formatTracePayload(formatted);
+    if (payload.length > 0) {
+      writeDiagnostic(traceStream, payload, "Agent trace");
+    }
   }
 }

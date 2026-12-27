@@ -63,7 +63,7 @@ const plan = defineStructuredAgent({
 const result = await plan({ ticketId: "ENG-42" });
 ```
 
-Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings.
+Pass an optional second argument for `timeoutMs`, `trace`, `onLog`, and related runtime settings. Agent tracing to stderr is **off by default**; set `trace: true` (or pass a writable stream) to stream message and tool-title updates while a turn runs.
 
 ### Events, MCP servers, permissions, and env
 

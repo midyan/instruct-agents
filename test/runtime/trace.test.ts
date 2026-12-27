@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   formatSessionUpdateForTrace,
+  formatTracePayload,
   resolveTraceStream,
+  sanitizeTraceText,
   writeTraceUpdate,
 } from "../../src/runtime/trace.js";
 
@@ -15,8 +17,8 @@ describe("resolveTraceStream", () => {
     expect(resolveTraceStream(false)).toBeNull();
   });
 
-  it("returns stderr by default", () => {
-    expect(resolveTraceStream(undefined)).toBe(process.stderr);
+  it("returns null by default", () => {
+    expect(resolveTraceStream(undefined)).toBeNull();
   });
 
   it("returns a custom stream when provided", () => {
@@ -26,6 +28,18 @@ describe("resolveTraceStream", () => {
 
   it("returns stderr when trace is explicitly enabled", () => {
     expect(resolveTraceStream(true)).toBe(process.stderr);
+  });
+});
+
+describe("trace sanitization", () => {
+  it("strips ESC and BEL characters", () => {
+    expect(sanitizeTraceText("\u001b]0;owned\u0007hello")).toBe("hello");
+  });
+
+  it("prefixes lines so agent text is not JSON lifecycle output", () => {
+    expect(formatTracePayload('{"type":"agent_end"}\n')).toBe(
+      'trace: {"type":"agent_end"}\n',
+    );
   });
 });
 
@@ -255,6 +269,25 @@ describe("writeTraceUpdate", () => {
       },
     });
 
-    expect(chunks.join("")).toBe("hello");
+    expect(chunks.join("")).toBe("trace: hello\n");
+  });
+});
+
+describe("default trace (H11-234)", () => {
+  it("does not write agent text to stderr when trace is unset", async () => {
+    const stderrSpy = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+
+    writeTraceUpdate(null, {
+      sessionId: "session-1",
+      update: {
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "secret" },
+      },
+    });
+
+    expect(stderrSpy).not.toHaveBeenCalled();
+    stderrSpy.mockRestore();
   });
 });
