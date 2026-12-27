@@ -17,7 +17,7 @@ Numbered list. Each item must be **testable** (pass/fail, not vague). Use MUST/S
 
 ### QA ledger
 
-Table of every check run or planned. Retroactive entries cite evidence (test file:line, CI run URL, commit SHA, store path).
+Table of every check run or planned. Retroactive entries cite evidence (test file:line, CI run URL, commit SHA, Project store path when evidence is not in this repo).
 
 | ID     | Check | Type                                                    | Result                          | Evidence     | Run date (Bahia) | By             |
 | ------ | ----- | ------------------------------------------------------- | ------------------------------- | ------------ | ---------------- | -------------- |
