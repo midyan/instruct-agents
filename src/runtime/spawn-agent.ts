@@ -112,6 +112,7 @@ export function spawnAgentProcess(
   let pid = spawned.pid ?? 0;
   let pgid = pid;
   let unregisterProcessGroup: (() => void) | undefined;
+  let unregisterCleanup: () => void = () => {};
 
   const ready = new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -129,6 +130,7 @@ export function spawnAgentProcess(
       finish(() => {
         unregisterProcessGroup?.();
         unregisterProcessGroup = undefined;
+        unregisterCleanup();
         reject(
           new AgentSpawnError(
             `Failed to start agent process "${options.command}": ${spawnError.message}`,
@@ -141,6 +143,7 @@ export function spawnAgentProcess(
     child.once("spawn", () => {
       finish(() => {
         if (spawned.pid === undefined) {
+          unregisterCleanup();
           reject(
             new AgentSpawnError(
               "Failed to start agent process",
@@ -197,6 +200,10 @@ export function spawnAgentProcess(
     disposed = true;
     ndjson.close();
 
+    if (spawned.pid === undefined) {
+      return;
+    }
+
     if (signal === "immediate") {
       killProcessGroup(pgid, "SIGKILL");
     } else {
@@ -212,7 +219,7 @@ export function spawnAgentProcess(
     unregisterProcessGroup = undefined;
   };
 
-  const unregisterCleanup = registerCleanupCallback(() => {
+  unregisterCleanup = registerCleanupCallback(() => {
     void cleanup("immediate");
   });
 
