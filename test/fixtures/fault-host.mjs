@@ -98,7 +98,7 @@ const scenarios = {
   "stderr is closed": () =>
     runAgent({
       onLog: undefined,
-      trace: undefined,
+      trace: true,
       process: fixtureProcess("structured-success.mjs"),
     }),
   "no file descriptors for an agent": () =>
