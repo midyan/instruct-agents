@@ -25,6 +25,6 @@ Keep **Cursor first** in the §7 rollout order (named provider, duplicate-launch
 - **Do** ship Phase 1+ with explicit gaps: large tool **arguments/outputs** may be truncated or omitted; **shell timeouts** may not surface as failures in the stream; **`Task` subagent** tool calls need parent-stream fallback until read-by-id works.
 - Failure-kind gate did not fully pass — failure typing stays **`unverified`** for timeout vs success until Yan accepts continuing (per §7 table).
 
-**Late-probe** `window-from-start` ran **2026-12-28** (QA-018 **pass**, $0 ledger delta). Optional `window-from-end` attach remains due **2026-12-28T06:47Z** (`main/late-probes.json`). Web transcript checklist QA-019 **skipped** (stream+hook authoritative; checklist file unchecked in store).
+**Late-probe** both scheduled probes ran **2026-12-28** (QA-018 **pass**, $0 ledger delta): `window-from-start` HTTP 200 at 24.1 h after start; `window-from-end` HTTP 410 at 26.3 h after start. Web transcript checklist QA-019 **skipped** (stream+hook authoritative; checklist file unchecked in store).
 
 See full QA ledger in [IA-3-cursor-log-limits.md](./IA-3-cursor-log-limits.md).
