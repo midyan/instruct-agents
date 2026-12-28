@@ -10,7 +10,7 @@ Canonical research doc `docs/remote-agent-runners.md` §7 (Project store, not ve
 
 | §7 measure             | Pass mark                      | Live result                                                                                                      |
 | ---------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Log window             | ≥ 3 h from run start           | **PASS** — whole log served to 4.1 h after start; late attaches 0 missing                                        |
+| Log window             | ≥ 3 h from run start           | **PASS** — whole log to 24.1 h after start; `attach-after-window-from-start` 0 missing (late-probe 2026-12-28)   |
 | Arguments and output   | 64 KB whole, 10 of 10 per side | **FAIL** — 0 wholes at ≥ 64 KB on output; arguments 0 wholes, losses on large MCP/shell args                     |
 | Failure discrimination | All 4 kinds vs success         | **FAIL** — failed command, failed MCP, refused: **PASS**; shell **timeout** reported as **success** (background) |
 | Forced disconnects     | 20 cuts, 0 missing vs hook     | **PASS** — 20 cuts, no missing calls                                                                             |
@@ -25,6 +25,6 @@ Keep **Cursor first** in the §7 rollout order (named provider, duplicate-launch
 - **Do** ship Phase 1+ with explicit gaps: large tool **arguments/outputs** may be truncated or omitted; **shell timeouts** may not surface as failures in the stream; **`Task` subagent** tool calls need parent-stream fallback until read-by-id works.
 - Failure-kind gate did not fully pass — failure typing stays **`unverified`** for timeout vs success until Yan accepts continuing (per §7 table).
 
-Optional **late-probe** window boundary probes are scheduled **2026-12-28** (`main/late-probes.json`) — QA-018 **planned** (not run in this update). Web transcript checklist QA-019 **skipped** (stream+hook authoritative; checklist file unchecked in store).
+**Late-probe** `window-from-start` ran **2026-12-28** (QA-018 **pass**, $0 ledger delta). Optional `window-from-end` attach remains due **2026-12-28T06:47Z** (`main/late-probes.json`). Web transcript checklist QA-019 **skipped** (stream+hook authoritative; checklist file unchecked in store).
 
 See full QA ledger in [IA-3-cursor-log-limits.md](./IA-3-cursor-log-limits.md).
